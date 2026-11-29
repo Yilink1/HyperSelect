@@ -73,7 +73,7 @@ class ManageAdapter(
     }
 
     private fun bindTileAction(holder: ItemViewHolder, item: TextActionItem) {
-        if (!isTileMode) {
+        if (!isTileMode || !item.isEnabled) {
             holder.btnTileAction.visibility = View.GONE
             holder.btnTileAction.setOnClickListener(null)
             return
@@ -309,10 +309,15 @@ class ManageAdapter(
                     itemHolder.itemView.alpha = 0.75f
                     itemHolder.btnSearchPin.visibility = View.GONE
                     itemHolder.btnSearchHide.visibility = View.GONE
-                    itemHolder.btnSearchRestore.visibility = View.VISIBLE
+                    itemHolder.btnSearchRestore.visibility = if (isTileMode) View.GONE else View.VISIBLE
 
                     val restoreAction = View.OnClickListener { onRestore(item) }
-                    itemHolder.btnSearchRestore.setOnClickListener(restoreAction)
+                    if (isTileMode) {
+                        itemHolder.btnRestore.visibility = View.VISIBLE
+                        itemHolder.btnRestore.setOnClickListener(restoreAction)
+                    } else {
+                        itemHolder.btnSearchRestore.setOnClickListener(restoreAction)
+                    }
                     itemHolder.itemView.setOnClickListener(restoreAction)
                 }
             }

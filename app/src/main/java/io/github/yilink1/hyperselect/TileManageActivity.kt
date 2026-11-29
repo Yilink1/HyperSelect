@@ -57,6 +57,14 @@ class TileManageActivity : ManageListActivity() {
 
     override fun onToggleTileQs(item: TextActionItem) {
         val willAdd = !item.isTileAdded
+        if (updateTileAdded(item, willAdd)) {
+            adapter.notifyDataSetChanged()
+            val msg = if (willAdd) R.string.tile_added_success else R.string.tile_removed_success
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun updateTileAdded(item: TextActionItem, willAdd: Boolean): Boolean {
         val method = if (willAdd) TileSettings.ADD else TileSettings.REMOVE
         when (TileSettings.update(this, method, item.componentName)) {
             TileSettings.UpdateResult.SUCCESS -> {
@@ -66,9 +74,7 @@ class TileManageActivity : ManageListActivity() {
                 } else {
                     activeTilesSet.remove(item.componentName)
                 }
-                adapter.notifyDataSetChanged()
-                val msg = if (willAdd) R.string.tile_added_success else R.string.tile_removed_success
-                Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+                return true
             }
             TileSettings.UpdateResult.LAYOUT_UNAVAILABLE ->
                 Toast.makeText(this, R.string.tile_layout_unavailable, Toast.LENGTH_SHORT).show()
@@ -77,6 +83,7 @@ class TileManageActivity : ManageListActivity() {
             TileSettings.UpdateResult.WRITE_FAILED ->
                 Toast.makeText(this, R.string.tile_update_failed, Toast.LENGTH_SHORT).show()
         }
+        return false
     }
 
     override fun onItemClick(item: TextActionItem) {
@@ -116,16 +123,11 @@ class TileManageActivity : ManageListActivity() {
     override fun withRules(config: RuleConfig, blacklist: Set<String>, order: List<String>): RuleConfig =
         config.copy(tileBlacklist = blacklist)
 
-    override fun onItemStashed(item: TextActionItem) {
-        if (item.isTileAdded) {
-            if (TileSettings.update(this, TileSettings.REMOVE, item.componentName) ==
-                TileSettings.UpdateResult.SUCCESS
-            ) {
-                item.isTileAdded = false
-                activeTilesSet.remove(item.componentName)
-            }
-        }
-    }
+    override fun onPrepareStash(item: TextActionItem): Boolean =
+        !item.isTileAdded || updateTileAdded(item, willAdd = false)
+
+    override fun onUndoStash(item: TextActionItem): Boolean =
+        updateTileAdded(item, willAdd = true)
 
     override fun onCreateExtra(container: android.view.ViewGroup) {
         btnBackup.visibility = android.view.View.VISIBLE

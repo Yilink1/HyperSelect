@@ -88,7 +88,8 @@ abstract class ManageListActivity : AppCompatActivity() {
     protected open fun isTileActive(pkg: String, cls: String, component: String): Boolean = false
     protected open fun onToggleTileQs(item: TextActionItem) {}
     protected open fun onItemClick(item: TextActionItem) {}
-    protected open fun onItemStashed(item: TextActionItem) {}
+    protected open fun onPrepareStash(item: TextActionItem): Boolean = true
+    protected open fun onUndoStash(item: TextActionItem): Boolean = true
     protected val btnBackup: ImageView by lazy { findViewById(R.id.btnBackup) }
 
 
@@ -134,6 +135,7 @@ abstract class ManageListActivity : AppCompatActivity() {
     private val executor = Executors.newSingleThreadExecutor()
 
     private var undoSnapshot: Triple<List<TextActionItem>, List<TextActionItem>, Int>? = null
+    private var undoStash: (() -> Boolean)? = null
     private val hideUndoRunnable = Runnable { hideUndo() }
 
     private val searchBackCallback = object : OnBackPressedCallback(false) {
@@ -186,6 +188,7 @@ abstract class ManageListActivity : AppCompatActivity() {
         findViewById<View>(R.id.btnMore).setOnClickListener { showMenu(it) }
         findViewById<View>(R.id.btnUndo).setOnClickListener {
             val snapshot = undoSnapshot ?: return@setOnClickListener
+            if (undoStash?.invoke() == false) return@setOnClickListener
             restore(snapshot)
             hideUndo()
         }
@@ -678,6 +681,13 @@ abstract class ManageListActivity : AppCompatActivity() {
 
     private fun stashItem(item: TextActionItem) {
         val before = snapshot()
+        val wasAdded = item.isTileAdded
+        if (!onPrepareStash(item)) {
+            refreshRows()
+            return
+        }
+        val undoTileRemoval: (() -> Boolean)? =
+            if (wasAdded && !item.isTileAdded) ({ onUndoStash(item) }) else null
         val index = visible.indexOfFirst { it.componentName == item.componentName }
         if (index >= 0) {
             visible.removeAt(index)
@@ -688,10 +698,9 @@ abstract class ManageListActivity : AppCompatActivity() {
         hidden.removeAll { it.componentName == item.componentName }
         item.isEnabled = false
         hidden.add(0, item)
-        onItemStashed(item)
         saveRules()
         refreshRows()
-        showUndo(getString(R.string.undo_hidden, item.label), before)
+        showUndo(getString(R.string.undo_hidden, item.label), before, undoTileRemoval)
     }
 
     private fun restoreItem(item: TextActionItem) {
@@ -750,10 +759,15 @@ abstract class ManageListActivity : AppCompatActivity() {
     }
 
     private fun restore(snapshot: Triple<List<TextActionItem>, List<TextActionItem>, Int>) {
+        val addedByComponent = if (isTileMode) {
+            (visible + hidden).associate { it.componentName to it.isTileAdded }
+        } else {
+            emptyMap()
+        }
         visible.clear()
-        visible.addAll(snapshot.first.map { it.copy() })
+        visible.addAll(snapshot.first.map { it.copy(isTileAdded = addedByComponent[it.componentName] ?: it.isTileAdded) })
         hidden.clear()
-        hidden.addAll(snapshot.second.map { it.copy() })
+        hidden.addAll(snapshot.second.map { it.copy(isTileAdded = addedByComponent[it.componentName] ?: it.isTileAdded) })
         pinnedCount = snapshot.third
         saveRules()
         refreshRows()
@@ -791,8 +805,13 @@ abstract class ManageListActivity : AppCompatActivity() {
     }
 
     // ───────── 撤销条 ─────────
-    private fun showUndo(message: String, before: Triple<List<TextActionItem>, List<TextActionItem>, Int>) {
+    private fun showUndo(
+        message: String,
+        before: Triple<List<TextActionItem>, List<TextActionItem>, Int>,
+        undoStash: (() -> Boolean)? = null
+    ) {
         undoSnapshot = before
+        this.undoStash = undoStash
         tvUndoMsg.text = message
         undoBar.removeCallbacks(hideUndoRunnable)
         undoBar.animate().cancel()
@@ -805,6 +824,7 @@ abstract class ManageListActivity : AppCompatActivity() {
 
     private fun hideUndo() {
         undoSnapshot = null
+        undoStash = null
         undoBar.removeCallbacks(hideUndoRunnable)
         undoBar.animate().cancel()
         undoBar.animate()
@@ -818,7 +838,10 @@ abstract class ManageListActivity : AppCompatActivity() {
     // ───────── 菜单 / 说明 ─────────
     private fun showMenu(anchor: View) {
         val items = ArrayList<Pair<String, () -> Unit>>()
-        if (searchOpen) {
+        if (isTileMode) {
+            val restoreLabel = if (searchOpen) R.string.menu_restore_all_search else R.string.menu_restore_all
+            items.add(Pair(getString(restoreLabel), { bulk(true) }))
+        } else if (searchOpen) {
             items.add(Pair(getString(R.string.menu_restore_all_search), { bulk(true) }))
             items.add(Pair(getString(R.string.menu_hide_all_search), { bulk(false) }))
         } else if (tab == TAB_VISIBLE) {
