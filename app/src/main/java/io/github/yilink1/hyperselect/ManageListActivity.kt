@@ -1012,7 +1012,7 @@ abstract class ManageListActivity : AppCompatActivity() {
 
                     val moved = visible.removeAt(fromIndex)
                     visible.add(toIndex, moved)
-                    adapter.notifyItemMoved(fromPos, toPos)
+                    adapter.moveItem(fromPos, toPos)
                     dragDirty = true
                     viewHolder.itemView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     return true
@@ -1020,7 +1020,7 @@ abstract class ManageListActivity : AppCompatActivity() {
                     if (fromPos !in visible.indices || toPos !in visible.indices) return false
                     val moved = visible.removeAt(fromPos)
                     visible.add(toPos, moved)
-                    adapter.notifyItemMoved(fromPos, toPos)
+                    adapter.moveItem(fromPos, toPos)
                     dragDirty = true
                     viewHolder.itemView.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     return true

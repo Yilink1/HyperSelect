@@ -56,14 +56,21 @@ class ManageAdapter(
         const val TYPE_SEARCH = 5
     }
 
-    private var rows: List<ManageRow> = emptyList()
+    private val rows = mutableListOf<ManageRow>()
 
     @SuppressLint("NotifyDataSetChanged")
     fun submit(newRows: List<ManageRow>) {
-        rows = newRows
+        rows.clear()
+        rows.addAll(newRows)
         notifyDataSetChanged()
     }
 
+
+    fun moveItem(fromPosition: Int, toPosition: Int) {
+        val row = rows.removeAt(fromPosition)
+        rows.add(toPosition, row)
+        notifyItemMoved(fromPosition, toPosition)
+    }
 
     private fun bindTileAction(holder: ItemViewHolder, item: TextActionItem) {
         if (!isTileMode) {
