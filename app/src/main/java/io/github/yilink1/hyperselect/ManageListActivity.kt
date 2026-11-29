@@ -839,8 +839,9 @@ abstract class ManageListActivity : AppCompatActivity() {
     private fun showMenu(anchor: View) {
         val items = ArrayList<Pair<String, () -> Unit>>()
         if (isTileMode) {
-            val restoreLabel = if (searchOpen) R.string.menu_restore_all_search else R.string.menu_restore_all
-            items.add(Pair(getString(restoreLabel), { bulk(true) }))
+            if (!searchOpen && tab == TAB_HIDDEN) {
+                items.add(Pair(getString(R.string.menu_restore_all), { bulk(true) }))
+            }
         } else if (searchOpen) {
             items.add(Pair(getString(R.string.menu_restore_all_search), { bulk(true) }))
             items.add(Pair(getString(R.string.menu_hide_all_search), { bulk(false) }))
