@@ -43,7 +43,7 @@
     <string name="tile_layout_missing">No tile layout is saved. Edit and save it in Control Center, or restore a snapshot.</string>
     <string name="tile_restore_without_preview">The current layout cannot be previewed. Replace it with this snapshot?</string>
     <string name="tile_snapshot_empty">This snapshot contains no tiles to restore.</string>
-    <string name="dialog_tile_click_title">Quick Tile Details</string>
+    <string name="dialog_tile_click_title">Tile Details</string>
     <string name="action_launch_app">Open app</string>
     <string name="action_remove_tile">Remove from Control Center</string>
     <string name="action_add_to_qs">Add to Control Center</string>
@@ -80,8 +80,8 @@
     <string name="header_pinned_apps">Pinned Apps</string>
     <string name="header_pinned_apps_hint">Always pinned at the top; drag handle to reorder</string>
     <string name="header_regular_apps">Regular Apps</string>
-    <string name="hint_system_order_flow">Default order</string>
-    <string name="hint_system_order_flow_tap_pin">Default order. Tap Pin to keep at the top</string>
+    <string name="hint_system_order_flow">Sorted by usage</string>
+    <string name="hint_system_order_flow_tap_pin">Sorted by usage. Tap Pin to keep at the top</string>
     <string name="tab_visible_count">Visible %d</string>
     <string name="tab_hidden_count">Hidden %d</string>
     <string name="empty_no_matching_apps">No matching apps found</string>
@@ -192,7 +192,7 @@
     <string name="about_license">License</string>
 
     <!-- Test Actions -->
-    <string name="action_test_effect">Test effect</string>
+    <string name="action_test_effect">Test changes</string>
     <string name="test_share_plain_text">Share plain text</string>
     <string name="test_share_file">Share test text file</string>
     <string name="test_share_dialog_title">Select System Share Test Type</string>

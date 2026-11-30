@@ -2,17 +2,17 @@
 
 English | [简体中文](README.md)
 
-A Xiaomi HyperOS module to customize and clean up Text Selection, System Share, and Open With dialogs.
+A Xiaomi HyperOS module to customize Text Selection, System Share, Open With dialogs, and Control Center tiles.
 
 ---
 
 ## Features
 
-- **Remove AI Writing**: Block the intrusive AI writing bubble at the head of the text selection menu.
-- **Text Selection Menu**: Freely drag to reorder and swipe left to hide actions inside the module dashboard.
+- **Hide AI Entries**: Block the intrusive "AI Writing" and "Ask XiaoAi" actions at the head of the text selection menu.
+- **Text Selection Menu**: Customize order and hide unwanted options.
 - **System Share**: Pin and reorder frequently used apps, hiding unwanted share targets.
 - **Open With**: Pin and reorder preferred apps, stashing rarely used options.
-- **Instant Effect**: No reboot required — changes take effect immediately upon saving.
+- **Tile Management**: Search app tiles, add them to Control Center, and back up or restore tile layouts.
 
 ---
 
@@ -34,7 +34,7 @@ A Xiaomi HyperOS module to customize and clean up Text Selection, System Share, 
 
 ## Environment
 
-- **OS**: Xiaomi HyperOS 2.0 / OS 3 (theoretically 1.0+)
+- **OS**: Xiaomi HyperOS
 - **Framework**: LSPosed (based on LibXposed API 102)
 - **Scope**: System Framework, IntentResolver
 

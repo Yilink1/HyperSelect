@@ -35,7 +35,7 @@
 
 ## 运行环境
 
-- **系统**：Xiaomi HyperOS、
+- **系统**：Xiaomi HyperOS
 - **框架**：LSPosed（基于 LibXposed API 102）
 - **作用域**：系统框架、IntentResolver
 ---
