@@ -130,8 +130,8 @@ class TileBackupActivity : AppCompatActivity() {
         }.show()
     }
 
-    private fun defaultName(prefix: String) =
-        prefix + SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date())
+    private fun defaultSnapshotName() =
+        getString(R.string.snapshot_default_name, SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date()))
 
     private fun showSaveDialog() {
         val tiles = TileBackupActions.readVerifiedCurrentTiles(this)
@@ -143,7 +143,7 @@ class TileBackupActivity : AppCompatActivity() {
             Toast.makeText(this, R.string.tile_snapshot_empty, Toast.LENGTH_SHORT).show()
             return
         }
-        val fallback = defaultName("快照 ")
+        val fallback = defaultSnapshotName()
         TileBackupActions.inputDialog(this, R.string.dialog_save_snapshot_title, fallback) { input ->
             saveSnapshot(input.ifEmpty { fallback }, tiles)
         }

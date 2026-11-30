@@ -22,10 +22,10 @@ data class TileBackupItem(
     }
 
     companion object {
-        fun fromJson(obj: JSONObject): TileBackupItem {
+        fun fromJson(obj: JSONObject, fallbackName: String = ""): TileBackupItem {
             return TileBackupItem(
                 id = obj.optString("id", UUID.randomUUID().toString()),
-                name = obj.optString("name", "未命名快照"),
+                name = obj.optString("name").ifBlank { fallbackName },
                 timestamp = obj.optLong("timestamp", System.currentTimeMillis()),
                 tiles = obj.optString("tiles", "")
             )
@@ -36,39 +36,43 @@ data class TileBackupItem(
 object TileBackupStore {
     private const val PREF_KEY_BACKUPS = "tile_layout_backups"
 
-    private val SYSTEM_TILE_NAMES = mapOf(
-        "wifi" to "WLAN",
-        "cell" to "移动数据",
-        "bt" to "蓝牙",
-        "flashlight" to "手电筒",
-        "screenshot" to "截屏",
-        "mute" to "静音",
-        "batterysaver" to "省电模式",
-        "rotation" to "方向锁定",
-        "hotspot" to "热点",
+    private val SYSTEM_TILE_NAME_RES = mapOf(
+        "wifi" to R.string.tile_sys_wifi,
+        "cell" to R.string.tile_sys_cell,
+        "bt" to R.string.tile_sys_bt,
+        "flashlight" to R.string.tile_sys_flashlight,
+        "screenshot" to R.string.tile_sys_screenshot,
+        "mute" to R.string.tile_sys_mute,
+        "batterysaver" to R.string.tile_sys_batterysaver,
+        "rotation" to R.string.tile_sys_rotation,
+        "hotspot" to R.string.tile_sys_hotspot,
+        "airplane" to R.string.tile_sys_airplane,
+        "papermode" to R.string.tile_sys_papermode,
+        "gps" to R.string.tile_sys_gps,
+        "quietmode" to R.string.tile_sys_quietmode,
+        "night" to R.string.tile_sys_night,
+        "reduce_brightness" to R.string.tile_sys_reduce_brightness,
+        "screenrecorder" to R.string.tile_sys_screenrecorder,
+        "aisubtitles" to R.string.tile_sys_aisubtitles,
+        "freeformhang" to R.string.tile_sys_freeformhang,
+        "taplus_tile" to R.string.tile_sys_taplus_tile
+    )
+
+    private val SYSTEM_TILE_LITERAL_NAMES = mapOf(
         "nfc" to "NFC",
-        "airplane" to "飞行模式",
-        "papermode" to "护眼模式",
-        "gps" to "定位服务",
-        "quietmode" to "勿扰模式",
-        "night" to "深色模式",
         "vowifi1" to "VoWiFi 1",
-        "vowifi2" to "VoWiFi 2",
-        "reduce_brightness" to "极暗",
-        "screenrecorder" to "屏幕录制",
-        "aisubtitles" to "实时字幕",
-        "freeformhang" to "迷你小窗",
-        "taplus_tile" to "传送门"
+        "vowifi2" to "VoWiFi 2"
     )
 
     fun loadBackups(context: Context): MutableList<TileBackupItem> {
         val jsonStr = RuleStore.getPrefs(context).getString(PREF_KEY_BACKUPS, null) ?: return mutableListOf()
         val list = mutableListOf<TileBackupItem>()
+        val fallbackName = context.getString(R.string.snapshot_unnamed)
         runCatching {
             val arr = JSONArray(jsonStr)
             for (i in 0 until arr.length()) {
                 val obj = arr.getJSONObject(i)
-                list.add(TileBackupItem.fromJson(obj))
+                list.add(TileBackupItem.fromJson(obj, fallbackName))
             }
         }
         return list
@@ -123,7 +127,9 @@ object TileBackupStore {
                     labels.add(inner.substringAfterLast('.'))
                 }
             } else {
-                val friendly = SYSTEM_TILE_NAMES[spec] ?: spec
+                val friendly = SYSTEM_TILE_NAME_RES[spec]?.let(context::getString)
+                    ?: SYSTEM_TILE_LITERAL_NAMES[spec]
+                    ?: spec
                 labels.add(friendly)
             }
         }
@@ -177,9 +183,9 @@ object TileBackupStore {
                 // 内容完全一致或为空,直接去重跳过
                 continue
             }
-            var newName = item.name.ifBlank { "导入快照" }
+            var newName = item.name.ifBlank { context.getString(R.string.snapshot_imported_default) }
             if (newName in existingNames) {
-                newName = "$newName (导入)"
+                newName = context.getString(R.string.snapshot_imported_suffix, newName)
             }
             existingNames.add(newName)
             existingTiles.add(trimmedTiles)

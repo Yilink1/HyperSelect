@@ -99,7 +99,9 @@ class OpenWithActionActivity : ManageListActivity() {
                     val testIntent = when (which) {
                         0 -> {
                             val testFile = File(cacheDir, "hyper_test.html").apply {
-                                writeText("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>HyperSelect</title></head><body><h3>HyperSelect 打开方式测试</h3><p>用于验证浏览器排序与应用隐藏效果。</p></body></html>")
+                                val title = getString(R.string.test_open_html_title)
+                                val body = getString(R.string.test_open_html_body)
+                                writeText("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>HyperSelect</title></head><body><h3>$title</h3><p>$body</p></body></html>")
                             }
                             val fileUri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", testFile)
                             Intent(Intent.ACTION_VIEW).apply {
@@ -109,7 +111,7 @@ class OpenWithActionActivity : ManageListActivity() {
                         }
                         1 -> {
                             val testFile = File(cacheDir, "hyper_test.txt").apply {
-                                writeText("HyperSelect 打开方式测试文本内容\n用于验证已隐藏应用与排序规则。")
+                                writeText(getString(R.string.test_open_text_content))
                             }
                             val fileUri = FileProvider.getUriForFile(this, "${packageName}.fileprovider", testFile)
                             Intent(Intent.ACTION_VIEW).apply {
