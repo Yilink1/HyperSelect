@@ -3,7 +3,6 @@ package io.github.yilink1.hyperselect
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
-import android.view.ViewGroup
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.core.content.FileProvider
@@ -15,8 +14,6 @@ class ShareActionActivity : ManageListActivity() {
     override val screenTitle: String by lazy { getString(R.string.title_system_share) }
     override val emptyText: String by lazy { getString(R.string.empty_no_apps_available_share) }
     override val enablePinnedSection = true
-
-    private var hideMiShare = false
 
     @Suppress("DEPRECATION")
     override fun queryTargets(pm: PackageManager): List<ResolveInfo> {
@@ -31,28 +28,19 @@ class ShareActionActivity : ManageListActivity() {
     override fun withRules(config: RuleConfig, blacklist: Set<String>, order: List<String>): RuleConfig =
         config.copy(shareBlacklist = blacklist, shareCustomOrder = order)
 
-    override fun onCreateExtra(container: ViewGroup) {
-        hideMiShare = RuleStore.load(this).hideMiShare
+    override fun extraMenuItems(): List<PopupMenuItem> {
+        val hideMiShare = RuleStore.load(this).hideMiShare
+        return listOf(
+            PopupMenuItem(
+                label = getString(R.string.menu_hide_mishare),
+                checked = hideMiShare
+            ) {
+                val current = RuleStore.load(this)
+                RuleStore.save(this, current.copy(hideMiShare = !current.hideMiShare))
+                contentResolver.notifyChange(ConfigProvider.CONTENT_URI, null)
+            }
+        )
     }
-
-    override fun onConfigLoaded(config: RuleConfig) {
-        hideMiShare = config.hideMiShare
-    }
-
-    override fun applyExtra(config: RuleConfig): RuleConfig =
-        config.copy(hideMiShare = hideMiShare)
-
-    override fun extraMenuItems(): List<PopupMenuItem> = listOf(
-        PopupMenuItem(
-            label = getString(R.string.menu_hide_mishare),
-            checked = hideMiShare
-        ) {
-            hideMiShare = !hideMiShare
-            val updated = RuleStore.load(this).copy(hideMiShare = hideMiShare)
-            RuleStore.save(this, updated)
-            contentResolver.notifyChange(ConfigProvider.CONTENT_URI, null)
-        }
-    )
 
     override fun testActions(): List<Pair<String, () -> Unit>> =
         listOf(Pair(getString(R.string.action_test_effect), { showTestDialog() }))

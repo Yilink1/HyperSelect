@@ -1,11 +1,11 @@
 package io.github.yilink1.hyperselect
 
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import java.util.Locale
 
 /** 磁贴管理：搜索、一键添加至控制中心与收纳快捷设置磁贴。 */
 class TileManageActivity : ManageListActivity() {
@@ -24,27 +24,52 @@ class TileManageActivity : ManageListActivity() {
         val services = pm.queryIntentServices(intent, PackageManager.MATCH_ALL)
 
         val rawTiles = TileBackupActions.readCurrentTiles(this).orEmpty()
-
         activeTilesSet.clear()
+        activeTilesSet.addAll(parseActiveTiles(rawTiles))
+
+        return services
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!isListLoaded()) return
+        runInBackground {
+            val freshSet = parseActiveTiles(TileBackupActions.readCurrentTiles(this).orEmpty())
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                activeTilesSet.clear()
+                activeTilesSet.addAll(freshSet)
+                updateLoadedItems { item ->
+                    item.isTileAdded = item.components.any { comp ->
+                        val cn = ComponentName.unflattenFromString(comp)
+                        if (cn != null) isTileActive(cn.packageName, cn.className, comp)
+                        else activeTilesSet.contains(comp)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun parseActiveTiles(rawTiles: String): HashSet<String> {
+        val result = HashSet<String>()
         val activeTiles = rawTiles.split(",").map { it.trim() }.filter { it.isNotEmpty() }
         for (spec in activeTiles) {
             if (spec.startsWith("custom(") && spec.endsWith(")")) {
                 val inner = spec.substring(7, spec.length - 1)
-                activeTilesSet.add(inner)
+                result.add(inner)
                 val slash = inner.indexOf('/')
                 if (slash != -1) {
                     val pkg = inner.substring(0, slash)
                     val cls = inner.substring(slash + 1)
                     val fullCls = if (cls.startsWith(".")) pkg + cls else cls
-                    activeTilesSet.add("$pkg/$fullCls")
-                    activeTilesSet.add(fullCls)
+                    result.add("$pkg/$fullCls")
+                    result.add(fullCls)
                 }
             } else {
-                activeTilesSet.add(spec)
+                result.add(spec)
             }
         }
-
-        return services
+        return result
     }
 
     override fun isTileActive(pkg: String, cls: String, component: String): Boolean {

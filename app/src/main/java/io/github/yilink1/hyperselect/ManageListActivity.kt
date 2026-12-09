@@ -96,6 +96,7 @@ abstract class ManageListActivity : AppCompatActivity() {
 
     private val visible = ArrayList<TextActionItem>()
     private val hidden = ArrayList<TextActionItem>()
+    private var defaultOrderIndex: Map<String, Int> = emptyMap()
     private var pinnedCount = 0
     private var tab = TAB_VISIBLE
 
@@ -303,13 +304,30 @@ abstract class ManageListActivity : AppCompatActivity() {
                 )
             }
 
+            val rawDefaultOrder = (if (sortByLabelWhenNoOrder) all.sortedBy { it.label } else all)
+                .mapIndexed { index, item -> item.componentName to index }
+                .toMap()
+
             val shown = ArrayList<TextActionItem>()
             val hiddenList = ArrayList<TextActionItem>()
             for (item in all) if (item.isEnabled) shown.add(item) else hiddenList.add(item)
 
-            // 旧版迁移容错：旧版本曾将所有扫描到的应用全量写入 order。
-            // 用户置顶通常只有几个，若 order 数量异常庞大（超过 10 个且占大部分），视为旧版全量 dump，重置为 0 置顶，恢复全员随系统流动。
-            val isLegacyFullDump = enablePinnedSection && order.size > 10 && order.size >= (shown.size * 0.5)
+            // 旧版迁移容错（仅执行一次）：旧版本曾将所有扫描到的应用全量写入 order。
+            // 若首次检测时 order 数量异常庞大（超过 10 个且占大部分），视为旧版全量 dump，重置为 0 置顶，恢复全员随系统流动。
+            val migrationSp = getSharedPreferences(PREFS, MODE_PRIVATE)
+            val migrationKey = "legacy_full_dump_checked_${javaClass.simpleName}"
+            val isLegacyFullDump = if (enablePinnedSection && !migrationSp.getBoolean(migrationKey, false)) {
+                val detected = order.size > 10 && order.size >= (shown.size * 0.5)
+                if (detected) {
+                    val latest = RuleStore.load(this)
+                    RuleStore.save(this, withRules(latest, blacklistOf(latest), emptyList()))
+                    contentResolver.notifyChange(ConfigProvider.CONTENT_URI, null)
+                }
+                migrationSp.edit().putBoolean(migrationKey, true).apply()
+                detected
+            } else {
+                false
+            }
             val effectiveOrder = if (isLegacyFullDump) emptyList() else order
 
             val orderIndex = HashMap<String, Int>()
@@ -355,6 +373,7 @@ abstract class ManageListActivity : AppCompatActivity() {
 
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
+                defaultOrderIndex = rawDefaultOrder
                 visible.clear()
                 visible.addAll(shown)
                 pinnedCount = initialPinnedCount
@@ -362,11 +381,26 @@ abstract class ManageListActivity : AppCompatActivity() {
                 hidden.addAll(hiddenList)
                 loaded = true
                 progressBar.visibility = View.GONE
-                onConfigLoaded(config)
+                onConfigLoaded(RuleStore.load(this))
                 refreshRows()
                 maybePlaySwipeHint()
             }
         }
+    }
+
+    protected fun isListLoaded(): Boolean = loaded
+
+    protected fun runInBackground(task: () -> Unit) {
+        if (!executor.isShutdown) {
+            executor.execute(task)
+        }
+    }
+
+    protected fun updateLoadedItems(transform: (TextActionItem) -> Unit) {
+        if (!loaded) return
+        visible.forEach(transform)
+        hidden.forEach(transform)
+        refreshRows()
     }
 
     /** 保存当前「显示 / 隐藏 / 顺序」，并通知系统服务侧立即生效。 */
@@ -720,11 +754,8 @@ abstract class ManageListActivity : AppCompatActivity() {
     }
 
     private fun bulk(enable: Boolean) {
-        val targets: List<TextActionItem> = when {
-            searchOpen -> (visible + hidden).filter { matches(it) && it.isEnabled != enable }
-            enable -> ArrayList(hidden)
-            else -> ArrayList(visible)
-        }
+        if (!loaded) return
+        val targets: List<TextActionItem> = if (enable) ArrayList(hidden) else ArrayList(visible)
         if (targets.isEmpty()) {
             Toast.makeText(this, if (enable) getString(R.string.toast_no_apps_to_restore) else getString(R.string.toast_no_apps_to_hide), Toast.LENGTH_SHORT).show()
             return
@@ -786,11 +817,24 @@ abstract class ManageListActivity : AppCompatActivity() {
     }
 
     private fun resetOrder() {
+        if (!loaded) return
         val config = RuleStore.load(this)
-        RuleStore.save(this, withRules(config, blacklistOf(config), emptyList()))
+        val hadCustomOrder = orderOf(config).isNotEmpty()
+        val sorted = visible.sortedBy { defaultOrderIndex[it.componentName] ?: Int.MAX_VALUE }
+        val orderChanged = visible.indices.any { visible[it].componentName != sorted[it].componentName }
+        if (!hadCustomOrder && !orderChanged) {
+            Toast.makeText(this, getString(R.string.undo_default_order_restored), Toast.LENGTH_SHORT).show()
+            return
+        }
+        val before = snapshot()
+        visible.clear()
+        visible.addAll(sorted)
+        val newBlacklist = HashSet<String>()
+        for (item in hidden) newBlacklist.addAll(item.components)
+        RuleStore.save(this, applyExtra(withRules(config, newBlacklist, emptyList())))
         contentResolver.notifyChange(ConfigProvider.CONTENT_URI, null)
-        load()
-        Toast.makeText(this, getString(R.string.undo_default_order_restored), Toast.LENGTH_SHORT).show()
+        refreshRows()
+        showUndo(getString(R.string.undo_default_order_restored), before)
     }
 
     // ───────── 撤销条 ─────────
@@ -828,26 +872,25 @@ abstract class ManageListActivity : AppCompatActivity() {
     private fun showMenu(anchor: View) {
         val items = ArrayList<PopupMenuItem>()
         items.addAll(extraMenuItems())
-        if (isTileMode) {
-            if (!searchOpen && tab == TAB_HIDDEN) {
-                items.add(PopupMenuItem(getString(R.string.menu_restore_all)) { bulk(true) })
-            }
-        } else if (searchOpen) {
-            items.add(PopupMenuItem(getString(R.string.menu_restore_all_search)) { bulk(true) })
-            items.add(PopupMenuItem(getString(R.string.menu_hide_all_search)) { bulk(false) })
-        } else if (tab == TAB_VISIBLE) {
-            if (enablePinnedSection) {
-                if (pinnedCount > 0) {
-                    items.add(PopupMenuItem(getString(R.string.menu_clear_all_pins)) { clearAllPins() })
+        if (loaded) {
+            if (isTileMode) {
+                if (tab == TAB_HIDDEN) {
+                    items.add(PopupMenuItem(getString(R.string.menu_restore_all)) { bulk(true) })
                 }
+            } else if (tab == TAB_VISIBLE) {
+                if (enablePinnedSection) {
+                    if (pinnedCount > 0) {
+                        items.add(PopupMenuItem(getString(R.string.menu_clear_all_pins)) { clearAllPins() })
+                    }
+                } else {
+                    items.add(PopupMenuItem(getString(R.string.menu_restore_default_order)) { resetOrder() })
+                }
+                items.add(PopupMenuItem(getString(R.string.menu_hide_all)) { bulk(false) })
+                items.add(PopupMenuItem(getString(R.string.menu_restore_all)) { bulk(true) })
             } else {
-                items.add(PopupMenuItem(getString(R.string.menu_restore_default_order)) { resetOrder() })
+                items.add(PopupMenuItem(getString(R.string.menu_restore_all)) { bulk(true) })
+                items.add(PopupMenuItem(getString(R.string.menu_hide_all)) { bulk(false) })
             }
-            items.add(PopupMenuItem(getString(R.string.menu_hide_all)) { bulk(false) })
-            items.add(PopupMenuItem(getString(R.string.menu_restore_all)) { bulk(true) })
-        } else {
-            items.add(PopupMenuItem(getString(R.string.menu_restore_all)) { bulk(true) })
-            items.add(PopupMenuItem(getString(R.string.menu_hide_all)) { bulk(false) })
         }
         items.addAll(testActions().map { PopupMenuItem(label = it.first, action = it.second) })
         items.add(PopupMenuItem(getString(R.string.menu_instructions)) { showHelp() })
@@ -1130,6 +1173,7 @@ abstract class ManageListActivity : AppCompatActivity() {
                 currentScale = 0.85f
                 if (dragDirty) {
                     dragDirty = false
+                    hideUndo()
                     saveRules()
                     getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(KEY_DRAG_HINT_DONE, true).apply()
                     tvHint.visibility = View.GONE

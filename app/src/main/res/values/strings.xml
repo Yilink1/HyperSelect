@@ -103,8 +103,6 @@
     <string name="undo_default_order_restored">Default order restored</string>
 
     <!-- Manage Menu -->
-    <string name="menu_restore_all_search">Restore all search results</string>
-    <string name="menu_hide_all_search">Hide all search results</string>
     <string name="menu_clear_all_pins">Clear all pinned apps</string>
     <string name="menu_restore_default_order">Restore default order</string>
     <string name="menu_hide_all">Hide all</string>

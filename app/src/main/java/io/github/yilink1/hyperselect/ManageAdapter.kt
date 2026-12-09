@@ -185,6 +185,7 @@ class ManageAdapter(
                 itemHolder.btnPin.visibility = View.GONE
                 itemHolder.btnRestore.visibility = View.GONE
                 itemHolder.layoutSearchActions.visibility = View.GONE
+                bindTileAction(itemHolder, item)
 
                 itemHolder.btnUnpin.setOnClickListener { onUnpin(item) }
                 itemHolder.ivDragHandle.setOnTouchListener { _, event ->
@@ -277,9 +278,6 @@ class ManageAdapter(
                 if (isTileMode) {
                     itemHolder.layoutSearchActions.visibility = View.GONE
                     bindTileAction(itemHolder, item)
-                    if (onItemClick != null) {
-                        itemHolder.itemView.setOnClickListener { onItemClick.invoke(item) }
-                    }
                 } else {
                     itemHolder.layoutSearchActions.visibility = View.VISIBLE
                     bindTileAction(itemHolder, item)
@@ -304,7 +302,11 @@ class ManageAdapter(
                     }
 
                     itemHolder.btnSearchHide.setOnClickListener { onStash(item) }
-                    itemHolder.itemView.setOnClickListener(null)
+                    if (isTileMode && onItemClick != null) {
+                        itemHolder.itemView.setOnClickListener { onItemClick.invoke(item) }
+                    } else {
+                        itemHolder.itemView.setOnClickListener(null)
+                    }
                 } else {
                     itemHolder.itemView.alpha = 0.75f
                     itemHolder.btnSearchPin.visibility = View.GONE
