@@ -23,6 +23,7 @@ internal fun View.dp(value: Int): Int = context.dp(value)
 internal data class PopupMenuItem(
     val label: String,
     val checked: Boolean? = null,
+    val enabled: Boolean = true,
     val action: () -> Unit
 )
 
@@ -83,12 +84,19 @@ internal fun Activity.showPopupMenuItems(anchor: View, items: List<PopupMenuItem
             }
         }
         row.apply {
-            setBackgroundResource(R.drawable.bg_item_ripple)
-            isClickable = true
-            isFocusable = true
-            setOnClickListener {
-                popup.dismiss()
-                item.action()
+            isEnabled = item.enabled
+            alpha = if (item.enabled) 1f else 0.38f
+            if (item.enabled) {
+                setBackgroundResource(R.drawable.bg_item_ripple)
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    popup.dismiss()
+                    item.action()
+                }
+            } else {
+                isClickable = false
+                isFocusable = false
             }
         }
         content.addView(row, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(46)))

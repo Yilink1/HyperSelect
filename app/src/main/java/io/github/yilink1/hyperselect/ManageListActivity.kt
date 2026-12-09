@@ -893,25 +893,23 @@ abstract class ManageListActivity : AppCompatActivity() {
     private fun showMenu(anchor: View) {
         val items = ArrayList<PopupMenuItem>()
         items.addAll(extraMenuItems())
-        if (loaded) {
-            if (isTileMode) {
-                if (tab == TAB_HIDDEN) {
-                    items.add(PopupMenuItem(getString(R.string.menu_restore_all)) { bulk(true) })
-                }
-            } else if (tab == TAB_VISIBLE) {
-                if (enablePinnedSection) {
-                    if (pinnedCount > 0) {
-                        items.add(PopupMenuItem(getString(R.string.menu_clear_all_pins)) { clearAllPins() })
-                    }
-                } else {
-                    items.add(PopupMenuItem(getString(R.string.menu_restore_default_order)) { resetOrder() })
-                }
-                items.add(PopupMenuItem(getString(R.string.menu_hide_all)) { bulk(false) })
-                items.add(PopupMenuItem(getString(R.string.menu_restore_all)) { bulk(true) })
-            } else {
-                items.add(PopupMenuItem(getString(R.string.menu_restore_all)) { bulk(true) })
-                items.add(PopupMenuItem(getString(R.string.menu_hide_all)) { bulk(false) })
+        if (isTileMode) {
+            if (tab == TAB_HIDDEN) {
+                items.add(PopupMenuItem(getString(R.string.menu_restore_all), enabled = loaded) { bulk(true) })
             }
+        } else if (tab == TAB_VISIBLE) {
+            if (enablePinnedSection) {
+                if (loaded && pinnedCount > 0) {
+                    items.add(PopupMenuItem(getString(R.string.menu_clear_all_pins)) { clearAllPins() })
+                }
+            } else {
+                items.add(PopupMenuItem(getString(R.string.menu_restore_default_order), enabled = loaded) { resetOrder() })
+            }
+            items.add(PopupMenuItem(getString(R.string.menu_hide_all), enabled = loaded) { bulk(false) })
+            items.add(PopupMenuItem(getString(R.string.menu_restore_all), enabled = loaded) { bulk(true) })
+        } else {
+            items.add(PopupMenuItem(getString(R.string.menu_restore_all), enabled = loaded) { bulk(true) })
+            items.add(PopupMenuItem(getString(R.string.menu_hide_all), enabled = loaded) { bulk(false) })
         }
         items.addAll(testActions().map { PopupMenuItem(label = it.first, action = it.second) })
         items.add(PopupMenuItem(getString(R.string.menu_instructions)) { showHelp() })
