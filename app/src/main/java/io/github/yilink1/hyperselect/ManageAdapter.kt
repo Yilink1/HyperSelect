@@ -83,7 +83,7 @@ class ManageAdapter(
         if (item.isTileAdded) {
             holder.btnTileAction.setBackgroundResource(R.drawable.bg_btn_pill_neutral)
             holder.btnTileAction.setTextColor(ContextCompat.getColor(ctx, R.color.hyper_pill_grey_text))
-            holder.btnTileAction.setText(R.string.tile_status_added)
+            holder.btnTileAction.setText(R.string.action_remove_tile_compact)
         } else {
             holder.btnTileAction.setBackgroundResource(R.drawable.bg_btn_pill_primary)
             holder.btnTileAction.setTextColor(ContextCompat.getColor(ctx, R.color.hyper_pill_blue_text))

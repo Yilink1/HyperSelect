@@ -403,6 +403,26 @@ abstract class ManageListActivity : AppCompatActivity() {
         refreshRows()
     }
 
+    /** 将外部对黑名单的解除（例如恢复磁贴快照时自动取消收纳）同步回当前内存列表。 */
+    protected fun syncUnhiddenFromStore() {
+        if (!loaded) return
+        val blacklist = blacklistOf(RuleStore.load(this))
+        val unhidden = hidden.filter { item ->
+            !item.components.any { blacklist.contains(it) } && !blacklist.contains(item.packageName)
+        }
+        if (unhidden.isEmpty()) return
+        hidden.removeAll(unhidden.toSet())
+        for (item in unhidden) {
+            item.isEnabled = true
+            visible.add(item)
+        }
+        if (sortByLabelWhenNoOrder && !enablePinnedSection) {
+            visible.sortBy { it.label }
+        }
+        hideUndo()
+        refreshRows()
+    }
+
     /** 保存当前「显示 / 隐藏 / 顺序」，并通知系统服务侧立即生效。 */
     protected fun saveRules() {
         if (!loaded) return
@@ -721,8 +741,9 @@ abstract class ManageListActivity : AppCompatActivity() {
             refreshRows()
             return
         }
+        val removedFromQs = wasAdded && !item.isTileAdded
         val undoTileRemoval: (() -> Boolean)? =
-            if (wasAdded && !item.isTileAdded) ({ onUndoStash(item) }) else null
+            if (removedFromQs) ({ onUndoStash(item) }) else null
         val index = visible.indexOfFirst { it.componentName == item.componentName }
         if (index >= 0) {
             visible.removeAt(index)

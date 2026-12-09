@@ -16,7 +16,16 @@ class TileManageActivity : ManageListActivity() {
     override val enablePinnedSection = false
     override val isTileMode = true
 
+    private data class RemovedTileState(
+        val component: ComponentName,
+        val rawSpec: String,
+        val originalIndex: Int,
+        val beforeTiles: String,
+        val afterTiles: String
+    )
+
     private val activeTilesSet = HashSet<String>()
+    private var lastRemovedTileState: RemovedTileState? = null
 
     @Suppress("DEPRECATION")
     override fun queryTargets(pm: PackageManager): List<ResolveInfo> {
@@ -33,6 +42,7 @@ class TileManageActivity : ManageListActivity() {
     override fun onResume() {
         super.onResume()
         if (!isListLoaded()) return
+        syncUnhiddenFromStore()
         runInBackground {
             val freshSet = parseActiveTiles(TileBackupActions.readCurrentTiles(this).orEmpty())
             runOnUiThread {
@@ -82,7 +92,12 @@ class TileManageActivity : ManageListActivity() {
 
     override fun onToggleTileQs(item: TextActionItem) {
         val willAdd = !item.isTileAdded
-        if (updateTileAdded(item, willAdd)) {
+        val changed = if (willAdd) {
+            updateTileAdded(item, willAdd = true)
+        } else {
+            removeTileWithSnapshot(item).first
+        }
+        if (changed) {
             adapter.notifyDataSetChanged()
             val msg = if (willAdd) R.string.tile_added_success else R.string.tile_removed_success
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
@@ -148,11 +163,94 @@ class TileManageActivity : ManageListActivity() {
     override fun withRules(config: RuleConfig, blacklist: Set<String>, order: List<String>): RuleConfig =
         config.copy(tileBlacklist = blacklist)
 
-    override fun onPrepareStash(item: TextActionItem): Boolean =
-        !item.isTileAdded || updateTileAdded(item, willAdd = false)
+    private fun removeTileWithSnapshot(item: TextActionItem): Pair<Boolean, RemovedTileState?> {
+        val beforeTiles = TileSettings.read(this)
+        if (!updateTileAdded(item, willAdd = false)) return false to null
 
-    override fun onUndoStash(item: TextActionItem): Boolean =
-        updateTileAdded(item, willAdd = true)
+        var state: RemovedTileState? = null
+        val target = ComponentName.unflattenFromString(item.componentName)
+        if (beforeTiles != null && target != null) {
+            val specs = beforeTiles.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+            val index = specs.indexOfFirst { spec ->
+                spec.startsWith("custom(") && spec.endsWith(")") &&
+                    ComponentName.unflattenFromString(spec.substring(7, spec.lastIndex)) == target
+            }
+            if (index >= 0) {
+                val afterTiles = specs.filterIndexed { i, _ -> i != index }.joinToString(",")
+                activeTilesSet.clear()
+                activeTilesSet.addAll(parseActiveTiles(afterTiles))
+                state = RemovedTileState(
+                    component = target,
+                    rawSpec = specs[index],
+                    originalIndex = index,
+                    beforeTiles = beforeTiles,
+                    afterTiles = afterTiles
+                )
+            }
+        }
+        return true to state
+    }
+
+    private fun restoreRemovedTile(item: TextActionItem, state: RemovedTileState?): Boolean {
+        val target = ComponentName.unflattenFromString(item.componentName)
+        if (state == null || target == null || state.component != target) {
+            return updateTileAdded(item, willAdd = true)
+        }
+
+        val currentTiles = TileSettings.read(this) ?: return updateTileAdded(item, willAdd = true)
+        val restoredTiles = if (currentTiles == state.afterTiles) {
+            state.beforeTiles
+        } else {
+            val currentSpecs = currentTiles.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+            val alreadyPresent = currentSpecs.any { spec ->
+                spec.startsWith("custom(") && spec.endsWith(")") &&
+                    ComponentName.unflattenFromString(spec.substring(7, spec.lastIndex)) == target
+            }
+            if (alreadyPresent) {
+                currentTiles
+            } else {
+                val maxIndex = if (currentSpecs.lastOrNull() == "edit") currentSpecs.lastIndex else currentSpecs.size
+                currentSpecs.add(state.originalIndex.coerceIn(0, maxIndex), state.rawSpec)
+                currentSpecs.joinToString(",")
+            }
+        }
+
+        return when (TileSettings.update(this, TileSettings.RESTORE, restoredTiles)) {
+            TileSettings.UpdateResult.SUCCESS -> {
+                item.isTileAdded = true
+                activeTilesSet.clear()
+                activeTilesSet.addAll(parseActiveTiles(restoredTiles))
+                true
+            }
+            TileSettings.UpdateResult.LAYOUT_UNAVAILABLE -> {
+                Toast.makeText(this, R.string.tile_layout_unavailable, Toast.LENGTH_SHORT).show()
+                false
+            }
+            TileSettings.UpdateResult.MISSING_LAYOUT -> {
+                Toast.makeText(this, R.string.tile_layout_missing, Toast.LENGTH_LONG).show()
+                false
+            }
+            TileSettings.UpdateResult.WRITE_FAILED -> {
+                Toast.makeText(this, R.string.tile_update_failed, Toast.LENGTH_SHORT).show()
+                false
+            }
+        }
+    }
+
+    override fun onPrepareStash(item: TextActionItem): Boolean {
+        lastRemovedTileState = null
+        if (!item.isTileAdded) return true
+        val (removed, state) = removeTileWithSnapshot(item)
+        if (!removed) return false
+        lastRemovedTileState = state
+        return true
+    }
+
+    override fun onUndoStash(item: TextActionItem): Boolean {
+        val state = lastRemovedTileState
+        lastRemovedTileState = null
+        return restoreRemovedTile(item, state)
+    }
 
     override fun onCreateExtra(container: android.view.ViewGroup) {
         btnBackup.visibility = android.view.View.VISIBLE

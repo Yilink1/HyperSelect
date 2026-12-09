@@ -112,8 +112,10 @@ internal fun Activity.showFeatureHelpSheet(title: String, items: List<HelpFeatur
     val container = dialogView.findViewById<LinearLayout>(R.id.llHelpItems)
     container?.removeAllViews()
 
+    val rowTopMargin = if (items.size <= 3) dp(22) else dp(16)
     items.forEach { item ->
         val row = layoutInflater.inflate(R.layout.item_dialog_help_row, container, false)
+        (row.layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin = rowTopMargin
         val accent = ContextCompat.getColor(this, R.color.hyper_accent)
         row.findViewById<ImageView>(R.id.ivHelpIcon).apply {
             setImageResource(item.iconRes)

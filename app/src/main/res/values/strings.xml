@@ -32,8 +32,8 @@
     <string name="desc_tile_manage">Search tiles &amp; backup layout</string>
     <string name="format_tile_position">%1$s  · Added · #%2$d</string>
     <string name="empty_no_apps_available_tile">No apps support Quick Settings tiles</string>
-    <string name="tile_status_added">Added</string>
-    <string name="action_add_tile">+ Add</string>
+    <string name="action_remove_tile_compact">Remove</string>
+    <string name="action_add_tile">Add</string>
     <string name="tile_added_success">Added to end of Control Center</string>
     <string name="tile_removed_success">Removed from Control Center</string>
     <string name="tile_update_failed">Failed to update Control Center</string>
@@ -60,6 +60,7 @@
     <string name="action_rename">Rename</string>
     <string name="action_delete">Delete</string>
     <string name="toast_layout_applied">Applied layout to Control Center</string>
+    <string name="toast_layout_applied_unhidden">Applied layout and restored %1$d hidden tile(s)</string>
     <string name="toast_snapshot_saved">Snapshot saved</string>
     <string name="toast_snapshot_deleted">Snapshot deleted</string>
     <string name="dialog_save_snapshot_title">Save Current Layout</string>
@@ -128,10 +129,10 @@
     <string name="help_immediate_title">Instant effect</string>
     <string name="help_immediate_desc">Changes sync in real time; undo supported via bottom bar</string>
     <string name="help_tile_search_title">Search &amp; Add</string>
-    <string name="help_tile_search_desc">Search for tiles and append them to Control Center (system tiles are not supported)</string>
-    <string name="help_tile_swipe_desc">Hide unwanted tiles to keep your Control Center tidy</string>
+    <string name="help_tile_search_desc">Search third-party app tiles to add or remove</string>
+    <string name="help_tile_swipe_desc">Completely hide tiles from Control Center and edit panel</string>
     <string name="help_tile_backup_title">Backup &amp; Restore</string>
-    <string name="help_tile_backup_desc">Tap the icon to manage snapshots, import/export, and restore anytime</string>
+    <string name="help_tile_backup_desc">Tap the top-right icon to manage and restore snapshots</string>
     <string name="help_tile_footer_hint">* Reorder tiles in the Control Center edit panel</string>
 
     <!-- Generic Help Dialog -->

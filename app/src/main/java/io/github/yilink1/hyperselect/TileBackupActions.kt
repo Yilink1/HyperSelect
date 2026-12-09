@@ -3,6 +3,7 @@ package io.github.yilink1.hyperselect
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -25,14 +26,50 @@ object TileBackupActions {
             return false
         }
         val result = TileSettings.update(context, TileSettings.RESTORE, item.tiles)
+        if (result == TileSettings.UpdateResult.SUCCESS) {
+            val unhidden = unhideRestoredTiles(context, item.tiles)
+            val text = if (unhidden > 0) {
+                context.getString(R.string.toast_layout_applied_unhidden, unhidden)
+            } else {
+                context.getString(R.string.toast_layout_applied)
+            }
+            Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
+            return true
+        }
         val message = when (result) {
-            TileSettings.UpdateResult.SUCCESS -> R.string.toast_layout_applied
             TileSettings.UpdateResult.LAYOUT_UNAVAILABLE -> R.string.tile_layout_unavailable
             TileSettings.UpdateResult.MISSING_LAYOUT -> R.string.tile_layout_missing
             TileSettings.UpdateResult.WRITE_FAILED -> R.string.tile_update_failed
+            TileSettings.UpdateResult.SUCCESS -> R.string.toast_layout_applied
         }
         Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
-        return result == TileSettings.UpdateResult.SUCCESS
+        return false
+    }
+
+    /** 恢复布局快照时，自动把快照中包含的已收纳磁贴移出黑名单，避免控制中心与隐藏列表状态矛盾。 */
+    private fun unhideRestoredTiles(context: Context, tiles: String): Int {
+        val restoredComponents = tiles.split(',')
+            .map { it.trim() }
+            .filter { it.startsWith("custom(") && it.endsWith(")") }
+            .mapNotNull { ComponentName.unflattenFromString(it.substring(7, it.lastIndex)) }
+            .toSet()
+        if (restoredComponents.isEmpty()) return 0
+        val restoredPackages = restoredComponents.map { it.packageName }.toSet()
+
+        val config = RuleStore.load(context)
+        if (config.tileBlacklist.isEmpty()) return 0
+
+        val remaining = config.tileBlacklist.filterNot { entry ->
+            val cn = ComponentName.unflattenFromString(entry)
+            if (cn != null) cn in restoredComponents else entry in restoredPackages
+        }.toSet()
+
+        val unhiddenCount = config.tileBlacklist.size - remaining.size
+        if (unhiddenCount > 0) {
+            RuleStore.save(context, config.copy(tileBlacklist = remaining))
+            context.contentResolver.notifyChange(ConfigProvider.CONTENT_URI, null)
+        }
+        return unhiddenCount
     }
 
     fun copy(context: Context, item: TileBackupItem) {

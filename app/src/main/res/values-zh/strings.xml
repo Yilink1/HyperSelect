@@ -32,8 +32,8 @@
     <string name="desc_tile_manage">磁贴搜索与布局备份</string>
     <string name="format_tile_position">%1$s  · 已添加 · 第 %2$d 位</string>
     <string name="empty_no_apps_available_tile">暂无支持快捷开关的应用</string>
-    <string name="tile_status_added">已添加</string>
-    <string name="action_add_tile">+ 添加</string>
+    <string name="action_remove_tile_compact">移除</string>
+    <string name="action_add_tile">添加</string>
     <string name="tile_added_success">已添加至控制中心末尾</string>
     <string name="tile_removed_success">已从控制中心移除</string>
     <string name="tile_update_failed">修改控制中心失败</string>
@@ -60,6 +60,7 @@
     <string name="action_rename">重命名</string>
     <string name="action_delete">删除</string>
     <string name="toast_layout_applied">已应用该布局至控制中心</string>
+    <string name="toast_layout_applied_unhidden">已应用布局，并恢复 %1$d 个已收纳磁贴</string>
     <string name="toast_snapshot_saved">快照保存成功</string>
     <string name="toast_snapshot_deleted">已删除该快照</string>
     <string name="dialog_save_snapshot_title">保存当前布局</string>
@@ -128,10 +129,10 @@
     <string name="help_immediate_title">即时生效</string>
     <string name="help_immediate_desc">修改实时同步至系统，支持底部操作撤销</string>
     <string name="help_tile_search_title">搜索添加</string>
-    <string name="help_tile_search_desc">快速检索需要的磁贴，一键添加至控制中心末尾（不支持系统磁贴）</string>
-    <string name="help_tile_swipe_desc">隐藏不需要的磁贴，精简控制中心可选列表</string>
+    <string name="help_tile_search_desc">搜索第三方应用磁贴，一键添加或移除</string>
+    <string name="help_tile_swipe_desc">将磁贴从控制中心和编辑页彻底隐藏</string>
     <string name="help_tile_backup_title">布局备份与还原</string>
-    <string name="help_tile_backup_desc">点击图标管理快照，随时导入导出与一键还原</string>
+    <string name="help_tile_backup_desc">点击右上角图标，管理与还原布局快照</string>
     <string name="help_tile_footer_hint">* 磁贴排序请在下拉控制中心编辑页自由调整</string>
 
     <!-- Generic Help Dialog -->
