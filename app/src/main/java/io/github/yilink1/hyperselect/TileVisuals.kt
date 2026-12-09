@@ -39,21 +39,61 @@ object TileVisuals {
         "flashlight" to R.drawable.ic_qs_flashlight,
         "screenshot" to R.drawable.ic_qs_screenshot,
         "batterysaver" to R.drawable.ic_qs_batterysaver,
+        "battery" to R.drawable.ic_qs_batterysaver,
         "rotation" to R.drawable.ic_qs_rotation,
         "papermode" to R.drawable.ic_qs_papermode,
         "gps" to R.drawable.ic_qs_gps,
+        "location" to R.drawable.ic_qs_gps,
         "hotspot" to R.drawable.ic_qs_hotspot,
         "airplane" to R.drawable.ic_qs_airplane,
         "quietmode" to R.drawable.ic_qs_quietmode,
+        "dnd" to R.drawable.ic_qs_quietmode,
         "night" to R.drawable.ic_qs_night,
+        "dark" to R.drawable.ic_qs_night,
         "reduce_brightness" to R.drawable.ic_qs_reduce_brightness,
         "screenrecorder" to R.drawable.ic_qs_screenrecorder,
+        "screenrecord" to R.drawable.ic_qs_screenrecorder,
         "aisubtitles" to R.drawable.ic_qs_aisubtitles,
         "freeformhang" to R.drawable.ic_qs_freeformhang,
         "taplus_tile" to R.drawable.ic_qs_taplus_tile,
         "cast" to R.drawable.ic_qs_cast,
         "wifi" to R.drawable.ic_qs_wifi,
-        "cell" to R.drawable.ic_qs_cell
+        "internet" to R.drawable.ic_qs_wifi,
+        "cell" to R.drawable.ic_qs_cell,
+        "autobrightness" to R.drawable.ic_qs_autobrightness,
+        "vibrate" to R.drawable.ic_qs_vibrate,
+        "sync" to R.drawable.ic_qs_sync,
+        "screenlock" to R.drawable.ic_qs_screenlock,
+        "scanner" to R.drawable.ic_qs_scanner,
+        "qr_code_scanner" to R.drawable.ic_qs_scanner,
+        "wirelesspower" to R.drawable.ic_qs_wirelesspower,
+        "reverse" to R.drawable.ic_qs_wirelesspower,
+        "dolbyatomssound" to R.drawable.ic_qs_dolby,
+        "controls" to R.drawable.ic_qs_controls,
+        "googlehome" to R.drawable.ic_qs_controls,
+        "uwb_shp" to R.drawable.ic_qs_controls,
+        "wallet" to R.drawable.ic_qs_wallet,
+        "googlepay" to R.drawable.ic_qs_wallet,
+        "aitranslate" to R.drawable.ic_qs_translate,
+        "voicetrans" to R.drawable.ic_qs_mic,
+        "mictoggle" to R.drawable.ic_qs_mic,
+        "cameratoggle" to R.drawable.ic_qs_camera,
+        "camerahandle" to R.drawable.ic_qs_camera,
+        "satellite" to R.drawable.ic_qs_satellite,
+        "taskmanager" to R.drawable.ic_qs_taskmanager,
+        "settings" to R.drawable.ic_qs_settings,
+        "work" to R.drawable.ic_qs_work,
+        "workmode" to R.drawable.ic_qs_work,
+        "inversion" to R.drawable.ic_qs_inversion,
+        "color_correction" to R.drawable.ic_qs_color_correction,
+        "onehanded" to R.drawable.ic_qs_onehanded,
+        "font_scaling" to R.drawable.ic_qs_font_scaling,
+        "hearingassisttile" to R.drawable.ic_qs_hearing,
+        "hearing_devices" to R.drawable.ic_qs_hearing,
+        "carsickness" to R.drawable.ic_qs_carsickness,
+        "alarm" to R.drawable.ic_qs_alarm,
+        "saver" to R.drawable.ic_qs_datasaver,
+        "dtmdtm" to R.drawable.ic_qs_workstation
     )
 
     private val cache = HashMap<String, TileEntry>()
@@ -64,16 +104,18 @@ object TileVisuals {
     fun entries(context: Context, tiles: String): List<TileEntry> =
         splitSpecs(tiles).map { entryOf(context, it) }
 
-    fun entryOf(context: Context, spec: String): TileEntry = cache.getOrPut(spec) {
-        val label = TileBackupStore.parsePreviewLabels(context, spec).firstOrNull() ?: spec
-        val sys = SYSTEM_ICONS[spec]
-        if (sys != null) {
-            TileEntry(spec, label, ContextCompat.getDrawable(context, sys), true)
-        } else {
-            val raw = loadCustomIcon(context, spec)
-            // processTileIcon 对单色图标返回新的着色副本,彩色图标原样返回
-            val mono = raw != null && TileIconHelper.processTileIcon(context, raw) !== raw
-            TileEntry(spec, label, raw, mono)
+    fun entryOf(context: Context, spec: String): TileEntry {
+        val cacheKey = "${context.resources.configuration.locales[0]}|$spec"
+        return cache.getOrPut(cacheKey) {
+            val label = TileBackupStore.parsePreviewLabels(context, spec).firstOrNull() ?: spec
+            val sys = SYSTEM_ICONS[spec]
+            if (sys != null) {
+                TileEntry(spec, label, ContextCompat.getDrawable(context, sys), true)
+            } else {
+                val raw = loadCustomIcon(context, spec)
+                val mono = raw != null && TileIconHelper.isMonochrome(raw)
+                TileEntry(spec, label, raw, mono)
+            }
         }
     }
 
@@ -142,7 +184,7 @@ object TileVisuals {
             }, FrameLayout.LayoutParams(size, size))
         } else {
             circle.addView(TextView(context).apply {
-                text = entry.label.take(1)
+                text = entry.label.take(1).uppercase()
                 gravity = Gravity.CENTER
                 setTextSize(TypedValue.COMPLEX_UNIT_PX, size * 0.34f)
                 setTextColor(fg)
