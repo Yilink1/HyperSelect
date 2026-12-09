@@ -69,6 +69,7 @@ abstract class ManageListActivity : AppCompatActivity() {
     protected abstract fun withRules(config: RuleConfig, blacklist: Set<String>, order: List<String>): RuleConfig
 
     protected open fun testActions(): List<Pair<String, () -> Unit>> = emptyList()
+    internal open fun extraMenuItems(): List<PopupMenuItem> = emptyList()
     protected open fun onCreateExtra(container: ViewGroup) {}
     protected open fun onConfigLoaded(config: RuleConfig) {}
     protected open fun applyExtra(config: RuleConfig): RuleConfig = config
@@ -774,18 +775,6 @@ abstract class ManageListActivity : AppCompatActivity() {
         Toast.makeText(this, getString(R.string.undo_action_done), Toast.LENGTH_SHORT).show()
     }
 
-    private fun resetPinnedOrder() {
-        if (pinnedCount <= 1) return
-        val before = snapshot()
-        val pinnedSublist = ArrayList(visible.subList(0, pinnedCount))
-        pinnedSublist.sortBy { it.label }
-        for (i in 0 until pinnedCount) {
-            visible[i] = pinnedSublist[i]
-        }
-        saveRules()
-        refreshRows()
-        showUndo(getString(R.string.undo_pinned_order_reset), before)
-    }
 
     private fun clearAllPins() {
         if (pinnedCount == 0) return
@@ -837,34 +826,32 @@ abstract class ManageListActivity : AppCompatActivity() {
 
     // ───────── 菜单 / 说明 ─────────
     private fun showMenu(anchor: View) {
-        val items = ArrayList<Pair<String, () -> Unit>>()
+        val items = ArrayList<PopupMenuItem>()
+        items.addAll(extraMenuItems())
         if (isTileMode) {
             if (!searchOpen && tab == TAB_HIDDEN) {
-                items.add(Pair(getString(R.string.menu_restore_all), { bulk(true) }))
+                items.add(PopupMenuItem(getString(R.string.menu_restore_all)) { bulk(true) })
             }
         } else if (searchOpen) {
-            items.add(Pair(getString(R.string.menu_restore_all_search), { bulk(true) }))
-            items.add(Pair(getString(R.string.menu_hide_all_search), { bulk(false) }))
+            items.add(PopupMenuItem(getString(R.string.menu_restore_all_search)) { bulk(true) })
+            items.add(PopupMenuItem(getString(R.string.menu_hide_all_search)) { bulk(false) })
         } else if (tab == TAB_VISIBLE) {
             if (enablePinnedSection) {
-                if (pinnedCount > 1) {
-                    items.add(Pair(getString(R.string.menu_reset_pinned_order), { resetPinnedOrder() }))
-                }
                 if (pinnedCount > 0) {
-                    items.add(Pair(getString(R.string.menu_clear_all_pins), { clearAllPins() }))
+                    items.add(PopupMenuItem(getString(R.string.menu_clear_all_pins)) { clearAllPins() })
                 }
             } else {
-                items.add(Pair(getString(R.string.menu_restore_default_order), { resetOrder() }))
+                items.add(PopupMenuItem(getString(R.string.menu_restore_default_order)) { resetOrder() })
             }
-            items.add(Pair(getString(R.string.menu_hide_all), { bulk(false) }))
-            items.add(Pair(getString(R.string.menu_restore_all), { bulk(true) }))
+            items.add(PopupMenuItem(getString(R.string.menu_hide_all)) { bulk(false) })
+            items.add(PopupMenuItem(getString(R.string.menu_restore_all)) { bulk(true) })
         } else {
-            items.add(Pair(getString(R.string.menu_restore_all), { bulk(true) }))
-            items.add(Pair(getString(R.string.menu_hide_all), { bulk(false) }))
+            items.add(PopupMenuItem(getString(R.string.menu_restore_all)) { bulk(true) })
+            items.add(PopupMenuItem(getString(R.string.menu_hide_all)) { bulk(false) })
         }
-        items.addAll(testActions())
-        items.add(Pair(getString(R.string.menu_instructions), { showHelp() }))
-        showPopupMenu(anchor, items)
+        items.addAll(testActions().map { PopupMenuItem(label = it.first, action = it.second) })
+        items.add(PopupMenuItem(getString(R.string.menu_instructions)) { showHelp() })
+        showPopupMenuItems(anchor, items)
     }
 
     private fun showHelp() {

@@ -866,6 +866,11 @@ class MainHook : XposedModule() {
     private var removedViewTouchedAt = 0L
     private val removedViewLock = Any()
 
+    // 每个 MiuiChooserGridAdapter 实例在构造阶段读取并冻结一次是否隐藏小米互传，
+    // 保证 <init> / getItemCount / getItemViewType / onBindViewHolder 始终一致且滚动零 IPC。
+    private val miShareHiddenByAdapter = java.util.WeakHashMap<Any, Boolean>()
+    private val miShareLock = Any()
+
     private fun recordRemovedViewTargets(removed: Collection<ComponentName>) {
         if (removed.isEmpty()) return
         synchronized(removedViewLock) {
@@ -1066,20 +1071,49 @@ class MainHook : XposedModule() {
         }.onFailure {
             log(Log.WARN, TAG, "Failed to hook addPreferredActivity:\n${Log.getStackTraceString(it)}")
         }
+
+        // 6. Hook MiuiChooserGridAdapter.getMiShareRowCount() -> 隐藏分享面板中的小米互传行
+        runCatching {
+            val adapterClass = Class.forName("com.android.intentresolver.adapter.MiuiChooserGridAdapter", false, classLoader)
+            val miShareMethod = adapterClass.declaredMethods.firstOrNull {
+                it.name == "getMiShareRowCount" && it.parameterTypes.isEmpty()
+            }
+            if (miShareMethod != null) {
+                val chooserActivityField = runCatching {
+                    adapterClass.getDeclaredField("mChooserActivity").apply { isAccessible = true }
+                }.getOrNull()
+
+                hook(miShareMethod).intercept { chain ->
+                    val adapter = chain.thisObject
+                    val hide = if (adapter != null) {
+                        synchronized(miShareLock) {
+                            miShareHiddenByAdapter[adapter]
+                        } ?: run {
+                            val ctx = runCatching { chooserActivityField?.get(adapter) as? Context }.getOrNull()
+                            val value = readResolverRules(ctx)?.hideMiShare ?: false
+                            synchronized(miShareLock) {
+                                miShareHiddenByAdapter[adapter] = value
+                            }
+                            value
+                        }
+                    } else {
+                        false
+                    }
+                    if (hide) 0 else chain.proceed()
+                }
+                log(Log.INFO, TAG, "Successfully hooked MiuiChooserGridAdapter.getMiShareRowCount")
+            }
+        }.onFailure {
+            log(Log.WARN, TAG, "Failed to hook MiuiChooserGridAdapter.getMiShareRowCount:\n${Log.getStackTraceString(it)}")
+        }
     }
 
-    private fun sortTargetsList(
-        context: Context?,
-        actionHint: String?,
-        targets: MutableList<Any>,
-        sourceTag: String
-    ) {
-        if (targets.isEmpty()) return
+    private fun readResolverRules(context: Context?): RuleConfig? {
         val ctx = context ?: runCatching {
             Class.forName("android.app.ActivityThread")
                 .getMethod("currentApplication")
                 .invoke(null) as? Context
-        }.getOrNull() ?: return
+        }.getOrNull() ?: return null
 
         val bundle = runCatching {
             ctx.contentResolver.call(
@@ -1091,7 +1125,17 @@ class MainHook : XposedModule() {
         }.getOrNull()
 
         val json = bundle?.getString(ConfigProvider.EXTRA_RULES_JSON)
-        val config = RuleConfig.fromJson(json)
+        return RuleConfig.fromJson(json)
+    }
+
+    private fun sortTargetsList(
+        context: Context?,
+        actionHint: String?,
+        targets: MutableList<Any>,
+        sourceTag: String
+    ) {
+        if (targets.isEmpty()) return
+        val config = readResolverRules(context) ?: return
 
         val blacklist = when {
             actionHint == Intent.ACTION_VIEW -> config.openWithBlacklist

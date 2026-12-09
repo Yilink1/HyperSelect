@@ -99,18 +99,17 @@
     <string name="undo_bulk_restored">已恢复 %d 项</string>
     <string name="undo_bulk_hidden">已收纳 %d 项</string>
     <string name="undo_action_done">已撤销操作</string>
-    <string name="undo_pinned_order_reset">已重置置顶排序</string>
     <string name="undo_all_pins_cleared">已清空所有置顶</string>
     <string name="undo_default_order_restored">已恢复默认排序</string>
 
     <!-- Manage Menu -->
     <string name="menu_restore_all_search">恢复全部搜索结果</string>
     <string name="menu_hide_all_search">收纳全部搜索结果</string>
-    <string name="menu_reset_pinned_order">重置置顶排序</string>
     <string name="menu_clear_all_pins">清空所有置顶</string>
     <string name="menu_restore_default_order">恢复默认排序</string>
     <string name="menu_hide_all">全部收纳</string>
     <string name="menu_restore_all">全部恢复</string>
+    <string name="menu_hide_mishare">隐藏小米互传</string>
     <string name="menu_instructions">使用说明</string>
     <string name="toast_no_apps_to_restore">没有需要恢复的应用</string>
     <string name="toast_no_apps_to_hide">没有需要收纳的应用</string>

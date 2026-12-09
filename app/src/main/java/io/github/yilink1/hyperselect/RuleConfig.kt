@@ -12,7 +12,8 @@ data class RuleConfig(
     val shareCustomOrder: List<String> = emptyList(),
     val openWithBlacklist: Set<String> = emptySet(),
     val openWithCustomOrder: List<String> = emptyList(),
-    val tileBlacklist: Set<String> = emptySet()
+    val tileBlacklist: Set<String> = emptySet(),
+    val hideMiShare: Boolean = false
 ) {
     fun toJson(): String {
         val root = JSONObject()
@@ -37,6 +38,7 @@ data class RuleConfig(
         val shareOrderArray = JSONArray()
         shareCustomOrder.forEach { shareOrderArray.put(it) }
         root.put("shareOrder", shareOrderArray)
+        root.put("hideMiShare", hideMiShare)
 
         // 3. 打开方式
         val openWithArray = JSONArray()
@@ -69,6 +71,7 @@ data class RuleConfig(
             val openWithBlacklist = root.optJSONArray("openWithBlacklist") ?: JSONArray()
             val openWithOrder = root.optJSONArray("openWithOrder") ?: JSONArray()
             val tileBlacklist = root.optJSONArray("tileBlacklist") ?: JSONArray()
+            val hideMiShare = root.optBoolean("hideMiShare", false)
 
             fun strings(array: JSONArray): List<String> = (0 until array.length()).mapNotNull {
                 val value = array.opt(it)
@@ -84,7 +87,8 @@ data class RuleConfig(
                 shareCustomOrder = strings(shareOrder),
                 openWithBlacklist = strings(openWithBlacklist).toSet(),
                 openWithCustomOrder = strings(openWithOrder),
-                tileBlacklist = strings(tileBlacklist).toSet()
+                tileBlacklist = strings(tileBlacklist).toSet(),
+                hideMiShare = hideMiShare
             )
         }.getOrNull()
 
@@ -131,6 +135,8 @@ data class RuleConfig(
                     for (i in 0 until arr.length()) tileBlacklistSet.add(arr.getString(i))
                 }
 
+                val hideMiShare = root.optBoolean("hideMiShare", false)
+
                 RuleConfig(
                     blacklist = blacklistSet,
                     customOrder = orderList,
@@ -140,7 +146,8 @@ data class RuleConfig(
                     shareCustomOrder = shareOrderList,
                     openWithBlacklist = openWithBlacklistSet,
                     openWithCustomOrder = openWithOrderList,
-                    tileBlacklist = tileBlacklistSet
+                    tileBlacklist = tileBlacklistSet,
+                    hideMiShare = hideMiShare
                 )
             }.getOrDefault(RuleConfig())
         }

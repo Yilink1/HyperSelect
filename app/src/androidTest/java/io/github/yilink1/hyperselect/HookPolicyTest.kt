@@ -16,8 +16,9 @@ class HookPolicyTest {
             assertNull("Invalid response: $it", RuleConfig.parseResponse(it))
         }
         assertEquals(RuleConfig(), RuleConfig.parseResponse(RuleConfig().toJson()))
-        val rules = RuleConfig(setOf("example/.Action"), listOf("example/.Action"))
+        val rules = RuleConfig(setOf("example/.Action"), listOf("example/.Action"), hideMiShare = true)
         assertEquals(rules, RuleConfig.parseResponse(rules.toJson()))
+        assertEquals(rules, RuleConfig.fromJson(rules.toJson()))
     }
 
     @Test fun onlyEditorQsbSearchIsBlocked() {

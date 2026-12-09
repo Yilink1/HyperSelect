@@ -99,18 +99,17 @@
     <string name="undo_bulk_restored">Restored %d items</string>
     <string name="undo_bulk_hidden">Hid %d items</string>
     <string name="undo_action_done">Action undone</string>
-    <string name="undo_pinned_order_reset">Pinned order reset</string>
     <string name="undo_all_pins_cleared">Cleared all pinned apps</string>
     <string name="undo_default_order_restored">Default order restored</string>
 
     <!-- Manage Menu -->
     <string name="menu_restore_all_search">Restore all search results</string>
     <string name="menu_hide_all_search">Hide all search results</string>
-    <string name="menu_reset_pinned_order">Reset pinned order</string>
     <string name="menu_clear_all_pins">Clear all pinned apps</string>
     <string name="menu_restore_default_order">Restore default order</string>
     <string name="menu_hide_all">Hide all</string>
     <string name="menu_restore_all">Restore all</string>
+    <string name="menu_hide_mishare">Hide Mi Share</string>
     <string name="menu_instructions">Instructions</string>
     <string name="toast_no_apps_to_restore">No apps to restore</string>
     <string name="toast_no_apps_to_hide">No apps to hide</string>
