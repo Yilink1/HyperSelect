@@ -130,7 +130,7 @@
     <string name="help_immediate_desc">Changes sync in real time; undo supported via bottom bar</string>
     <string name="help_tile_search_title">Search &amp; Add</string>
     <string name="help_tile_search_desc">Search third-party app tiles to add or remove</string>
-    <string name="help_tile_swipe_desc">Completely hide tiles from Control Center and edit panel</string>
+    <string name="help_tile_swipe_desc">Completely hide tiles from Control Center and the edit panel</string>
     <string name="help_tile_backup_title">Backup &amp; Restore</string>
     <string name="help_tile_backup_desc">Tap the top-right icon to manage and restore snapshots</string>
     <string name="help_tile_footer_hint">* Reorder tiles in the Control Center edit panel</string>
