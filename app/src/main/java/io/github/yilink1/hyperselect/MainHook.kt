@@ -1072,7 +1072,7 @@ class MainHook : XposedModule() {
             log(Log.WARN, TAG, "Failed to hook addPreferredActivity:\n${Log.getStackTraceString(it)}")
         }
 
-        // 6. Hook MiuiChooserGridAdapter.getMiShareRowCount() -> 隐藏分享面板中的小米互传行
+        // 6. Hook MiuiChooserGridAdapter.getMiShareRowCount() -> HyperOS 2 隐藏分享面板中的小米互传行
         runCatching {
             val adapterClass = Class.forName("com.android.intentresolver.adapter.MiuiChooserGridAdapter", false, classLoader)
             val miShareMethod = adapterClass.declaredMethods.firstOrNull {
@@ -1086,15 +1086,8 @@ class MainHook : XposedModule() {
                 hook(miShareMethod).intercept { chain ->
                     val adapter = chain.thisObject
                     val hide = if (adapter != null) {
-                        synchronized(miShareLock) {
-                            miShareHiddenByAdapter[adapter]
-                        } ?: run {
-                            val ctx = runCatching { chooserActivityField?.get(adapter) as? Context }.getOrNull()
-                            val value = readResolverRules(ctx)?.hideMiShare ?: false
-                            synchronized(miShareLock) {
-                                miShareHiddenByAdapter[adapter] = value
-                            }
-                            value
+                        shouldHideMiShare(adapter) {
+                            runCatching { chooserActivityField?.get(adapter) as? Context }.getOrNull()
                         }
                     } else {
                         false
@@ -1106,6 +1099,42 @@ class MainHook : XposedModule() {
         }.onFailure {
             log(Log.WARN, TAG, "Failed to hook MiuiChooserGridAdapter.getMiShareRowCount:\n${Log.getStackTraceString(it)}")
         }
+
+        // 7. Hook MiShareConnectivity.isAvailable(Context) -> HyperOS 3/4 分享面板小米互传移至 ChooserActivityStubImpl，
+        //    isAvailable() 返回 false 时系统原生跳过文件扫描并将 MiShareTransmissionView 设为 View.GONE（零占位、零闪烁）
+        runCatching {
+            val connectivityClass = Class.forName("com.miui.mishare.app.connect.MiShareConnectivity", false, classLoader)
+            val isAvailableMethod = connectivityClass.declaredMethods.firstOrNull {
+                it.name == "isAvailable" &&
+                    it.parameterTypes.size == 1 &&
+                    Context::class.java.isAssignableFrom(it.parameterTypes[0])
+            }
+            if (isAvailableMethod != null) {
+                hook(isAvailableMethod).intercept { chain ->
+                    val ctx = chain.args.firstOrNull() as? Context
+                    val cacheKey = ctx as? android.app.Activity
+                    if (shouldHideMiShare(cacheKey) { ctx }) false else chain.proceed()
+                }
+                log(Log.INFO, TAG, "Successfully hooked MiShareConnectivity.isAvailable")
+            }
+        }.onFailure {
+            log(Log.WARN, TAG, "Failed to hook MiShareConnectivity.isAvailable:\n${Log.getStackTraceString(it)}")
+        }
+    }
+
+    private fun shouldHideMiShare(cacheKey: Any?, contextProvider: () -> Context?): Boolean {
+        if (cacheKey != null) {
+            synchronized(miShareLock) {
+                miShareHiddenByAdapter[cacheKey]?.let { return it }
+            }
+        }
+        val value = readResolverRules(contextProvider())?.hideMiShare ?: false
+        if (cacheKey != null) {
+            synchronized(miShareLock) {
+                miShareHiddenByAdapter[cacheKey] = value
+            }
+        }
+        return value
     }
 
     private fun readResolverRules(context: Context?): RuleConfig? {
