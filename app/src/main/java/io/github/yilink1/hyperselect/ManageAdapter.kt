@@ -161,12 +161,11 @@ class ManageAdapter(
         itemHolder.itemView.scaleX = 1f
         itemHolder.itemView.scaleY = 1f
 
+        itemHolder.ivAppIcon.background = null
         if (isTileMode) {
-            itemHolder.ivAppIcon.setBackgroundResource(R.drawable.bg_tile_icon_circle)
-            val pad = (8 * itemHolder.itemView.resources.displayMetrics.density).toInt()
+            val pad = (6 * itemHolder.itemView.resources.displayMetrics.density).toInt()
             itemHolder.ivAppIcon.setPadding(pad, pad, pad, pad)
         } else {
-            itemHolder.ivAppIcon.background = null
             itemHolder.ivAppIcon.setPadding(0, 0, 0, 0)
         }
 
