@@ -1,9 +1,13 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path
-        android:fillColor="#0D84FF"
-        android:pathData="M5,4v3h5.5v12h3V7H19V4H5z" />
+    android:viewportWidth="960"
+    android:viewportHeight="960">
+
+    <!-- Material Symbols Outlined: text_fields (FILL=0) -->
+    <group android:translateY="960">
+        <path
+            android:fillColor="@color/hyper_text_primary"
+            android:pathData="M280-160v-520H80v-120h520v120H400v520H280Zm360 0v-320H520v-120h360v120H760v320H640Z" />
+    </group>
 </vector>
