@@ -13,7 +13,8 @@ data class RuleConfig(
     val openWithBlacklist: Set<String> = emptySet(),
     val openWithCustomOrder: List<String> = emptyList(),
     val tileBlacklist: Set<String> = emptySet(),
-    val hideMiShare: Boolean = false
+    val hideMiShare: Boolean = false,
+    val shortcutBlacklist: Set<String> = emptySet()
 ) {
     fun toJson(): String {
         val root = JSONObject()
@@ -54,6 +55,11 @@ data class RuleConfig(
         tileBlacklist.forEach { tileArray.put(it) }
         root.put("tileBlacklist", tileArray)
 
+        // 5. 快捷方式
+        val shortcutArray = JSONArray()
+        shortcutBlacklist.forEach { shortcutArray.put(it) }
+        root.put("shortcutBlacklist", shortcutArray)
+
         return root.toString()
     }
 
@@ -72,6 +78,7 @@ data class RuleConfig(
             val openWithOrder = root.optJSONArray("openWithOrder") ?: JSONArray()
             val tileBlacklist = root.optJSONArray("tileBlacklist") ?: JSONArray()
             val hideMiShare = root.optBoolean("hideMiShare", false)
+            val shortcutBlacklist = root.optJSONArray("shortcutBlacklist") ?: JSONArray()
 
             fun strings(array: JSONArray): List<String> = (0 until array.length()).mapNotNull {
                 val value = array.opt(it)
@@ -88,7 +95,8 @@ data class RuleConfig(
                 openWithBlacklist = strings(openWithBlacklist).toSet(),
                 openWithCustomOrder = strings(openWithOrder),
                 tileBlacklist = strings(tileBlacklist).toSet(),
-                hideMiShare = hideMiShare
+                hideMiShare = hideMiShare,
+                shortcutBlacklist = strings(shortcutBlacklist).toSet()
             )
         }.getOrNull()
 
@@ -103,6 +111,7 @@ data class RuleConfig(
                 val openWithBlacklistSet = HashSet<String>()
                 val openWithOrderList = ArrayList<String>()
                 val tileBlacklistSet = HashSet<String>()
+                val shortcutBlacklistSet = HashSet<String>()
 
                 root.optJSONArray("blacklist")?.let { arr ->
                     for (i in 0 until arr.length()) blacklistSet.add(arr.getString(i))
@@ -137,6 +146,10 @@ data class RuleConfig(
 
                 val hideMiShare = root.optBoolean("hideMiShare", false)
 
+                root.optJSONArray("shortcutBlacklist")?.let { arr ->
+                    for (i in 0 until arr.length()) shortcutBlacklistSet.add(arr.getString(i))
+                }
+
                 RuleConfig(
                     blacklist = blacklistSet,
                     customOrder = orderList,
@@ -147,7 +160,8 @@ data class RuleConfig(
                     openWithBlacklist = openWithBlacklistSet,
                     openWithCustomOrder = openWithOrderList,
                     tileBlacklist = tileBlacklistSet,
-                    hideMiShare = hideMiShare
+                    hideMiShare = hideMiShare,
+                    shortcutBlacklist = shortcutBlacklistSet
                 )
             }.getOrDefault(RuleConfig())
         }

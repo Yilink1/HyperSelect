@@ -15,6 +15,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvTextActionBadge: TextView
     private lateinit var tvShareActionBadge: TextView
     private lateinit var tvOpenWithActionBadge: TextView
+    private lateinit var tvShortcutActionBadge: TextView
     private lateinit var tvTileActionBadge: TextView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -32,6 +33,7 @@ class MainActivity : AppCompatActivity() {
         tvTextActionBadge = findViewById(R.id.tvTextActionBadge)
         tvShareActionBadge = findViewById(R.id.tvShareActionBadge)
         tvOpenWithActionBadge = findViewById(R.id.tvOpenWithActionBadge)
+        tvShortcutActionBadge = findViewById(R.id.tvShortcutActionBadge)
         tvTileActionBadge = findViewById(R.id.tvTileActionBadge)
 
         findViewById<View>(R.id.cardTextAction).setOnClickListener {
@@ -42,6 +44,9 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<View>(R.id.cardOpenWithAction).setOnClickListener {
             startActivity(Intent(this, OpenWithActionActivity::class.java))
+        }
+        findViewById<View>(R.id.cardShortcutAction).setOnClickListener {
+            startActivity(Intent(this, ShortcutActionActivity::class.java))
         }
         findViewById<View>(R.id.cardTileAction).setOnClickListener {
             startActivity(Intent(this, TileManageActivity::class.java))
@@ -84,6 +89,7 @@ class MainActivity : AppCompatActivity() {
         tvTextActionBadge.text = hiddenLabel(config.blacklist.size)
         tvShareActionBadge.text = hiddenLabel(config.shareBlacklist.size)
         tvOpenWithActionBadge.text = hiddenLabel(config.openWithBlacklist.size)
+        tvShortcutActionBadge.text = hiddenLabel(config.shortcutBlacklist.size)
         tvTileActionBadge.text = hiddenLabel(config.tileBlacklist.size)
     }
 

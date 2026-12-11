@@ -30,6 +30,8 @@
     <string name="desc_open_with">File and link resolver dialog</string>
     <string name="title_tile_manage">Tile Management</string>
     <string name="desc_tile_manage">Search tiles &amp; backup layout</string>
+    <string name="title_shortcut">Shortcuts</string>
+    <string name="desc_shortcut">Long-press menu entries</string>
     <string name="format_tile_position">%1$s  · Added · #%2$d</string>
     <string name="empty_no_apps_available_tile">No apps support Quick Settings tiles</string>
     <string name="action_remove_tile_compact">Remove</string>
@@ -78,6 +80,7 @@
     <!-- Manage Screen (Shared by Text / Share / Open With) -->
     <string name="search_hint">Search app name or package</string>
     <string name="manage_top_hint">Drag handle to reorder, swipe left to hide</string>
+    <string name="manage_top_hint_swipe_only">Swipe left to hide</string>
     <string name="header_pinned_apps">Pinned Apps</string>
     <string name="header_pinned_apps_hint">Always pinned at the top; drag handle to reorder</string>
     <string name="header_regular_apps">Regular Apps</string>
@@ -91,6 +94,7 @@
     <string name="empty_no_apps_available_text">No apps support text actions</string>
     <string name="empty_no_apps_available_share">No apps available for sharing</string>
     <string name="empty_no_apps_available_open_with">No apps available for Open With</string>
+    <string name="empty_no_shortcuts">No shortcuts found</string>
 
     <!-- Undo & Operations -->
     <string name="undo_pinned">Pinned \"%s\"</string>
