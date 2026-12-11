@@ -38,6 +38,7 @@ sealed class ManageRow {
 class ManageAdapter(
     private val enablePinnedSection: Boolean = false,
     private val isTileMode: Boolean = false,
+    private val supportsDragOrder: Boolean = true,
     private val onRestore: (item: TextActionItem) -> Unit,
     private val onPin: (item: TextActionItem) -> Unit,
     private val onUnpin: (item: TextActionItem) -> Unit,
@@ -179,7 +180,8 @@ class ManageAdapter(
                 itemHolder.tvAppLabel.text = item.label
                 itemHolder.tvPackageName.text = if (isTileMode && item.appName.isNotBlank()) item.appName else item.packageName
 
-                itemHolder.ivDragHandle.visibility = if (isTileMode) View.GONE else View.VISIBLE
+                itemHolder.ivDragHandle.visibility =
+                    if (isTileMode || !supportsDragOrder) View.GONE else View.VISIBLE
                 itemHolder.btnUnpin.visibility = View.VISIBLE
                 itemHolder.btnPin.visibility = View.GONE
                 itemHolder.btnRestore.visibility = View.GONE
@@ -225,7 +227,8 @@ class ManageAdapter(
                 itemHolder.tvAppLabel.text = item.label
                 itemHolder.tvPackageName.text = if (isTileMode && item.appName.isNotBlank()) item.appName else item.packageName
 
-                itemHolder.ivDragHandle.visibility = if (isTileMode) View.GONE else View.VISIBLE
+                itemHolder.ivDragHandle.visibility =
+                    if (isTileMode || !supportsDragOrder) View.GONE else View.VISIBLE
                 itemHolder.btnUnpin.visibility = View.GONE
                 itemHolder.btnPin.visibility = View.GONE
                 itemHolder.btnRestore.visibility = View.GONE

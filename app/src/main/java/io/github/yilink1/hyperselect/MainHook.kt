@@ -10,6 +10,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.content.pm.ShortcutInfo
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Binder
@@ -120,6 +121,7 @@ class MainHook : XposedModule() {
         var getPackageHooked = false
         var getApplicationHooked = false
         var queryServicesHooked = false
+        var shortcutsHooked = false
 
         // PHASE_THIRD_PARTY_APPS_CAN_START: application providers may now be started.
         runCatching {
@@ -156,6 +158,9 @@ class MainHook : XposedModule() {
 
             // 4. Hook queryIntentServices -> Filter hidden QS Tiles for SystemUI
             queryServicesHooked = hookQueryIntentServices(ipmBaseClass, classLoader)
+
+            // 5. Hook LauncherAppsService -> filter shortcut list & serve full dump to this module
+            shortcutsHooked = hookLauncherShortcuts(classLoader)
         }.onFailure {
             log(Log.ERROR, TAG, "Failed to hook system_server IPackageManagerBase on Android $sdkInt:\n${Log.getStackTraceString(it)}")
         }
@@ -164,7 +169,7 @@ class MainHook : XposedModule() {
         log(
             Log.INFO,
             TAG,
-            "HyperSelect initialized on Android $sdkInt | Hooks: [resolveIntent=$resolveHooked, queryIntent=$queryHooked, queryOptions=$queryOptionsHooked, queryServices=$queryServicesHooked, getPackageInfo=$getPackageHooked, getApplicationInfo=$getApplicationHooked]"
+            "HyperSelect initialized on Android $sdkInt | Hooks: [resolveIntent=$resolveHooked, queryIntent=$queryHooked, queryOptions=$queryOptionsHooked, queryServices=$queryServicesHooked, getPackageInfo=$getPackageHooked, getApplicationInfo=$getApplicationHooked, shortcuts=$shortcutsHooked]"
         )
     }
 
@@ -649,6 +654,151 @@ class MainHook : XposedModule() {
             !blacklist.contains(comp) && !blacklist.contains(pkg)
         }
         return sliceConstructor.newInstance(filtered)
+    }
+
+
+    private fun hookLauncherShortcuts(classLoader: ClassLoader): Boolean {
+        return runCatching {
+            val implClass = Class.forName("com.android.server.pm.LauncherAppsService\$LauncherAppsImpl", false, classLoader)
+            val getShortcuts = implClass.declaredMethods.firstOrNull { m ->
+                m.name == "getShortcuts" && m.parameterTypes.size == 3 &&
+                    m.returnType.name == "android.content.pm.ParceledListSlice"
+            }
+            if (getShortcuts == null) {
+                log(Log.WARN, TAG, "getShortcuts not found in LauncherAppsService")
+                return false
+            }
+            val sliceClass = Class.forName("android.content.pm.ParceledListSlice", false, classLoader)
+            val sliceConstructor = sliceClass.getConstructor(List::class.java)
+            val getListMethod = sliceClass.getMethod("getList")
+
+            // 普通应用没有桌面角色，ShortcutService 会拒绝它枚举其它应用的快捷方式。
+            // LauncherAppsImpl.getShortcuts 的校验链是：
+            //   ensureShortcutPermission(uid, pid, pkg)
+            //     -> verifyCallingPackage(pkg, uid)                             // 包名与 uid 必须自洽
+            //     -> ShortcutServiceInternal.hasShortcutHostPermission(u, pkg, uid, pid)
+            // 前者决定了不能伪造调用者身份（改包名会立刻被戳穿），所以只在本模块的 uid 上放行，
+            // 调用者仍是模块自己，包名与 uid 保持自洽。
+            // 最靠前的一道：直接跳过模块自身的权限检查。
+            // getShortcuts 一进来就调 ensureShortcutPermission(String)，它内部会做
+            // verifyCallingPackage(pkg, uid) 与 hasShortcutHostPermission，
+            // 这里对模块直接返回，后续取数路径不再做身份校验。
+            val ensurePermission = implClass.declaredMethods.firstOrNull { m ->
+                m.name == "ensureShortcutPermission" && m.parameterTypes.size == 1 &&
+                    m.parameterTypes[0] == String::class.java
+            }
+            if (ensurePermission != null) {
+                hook(ensurePermission).intercept { chain ->
+                    if (isModuleCaller(Binder.getCallingUid(), getSystemContext())) {
+                        return@intercept null
+                    }
+                    chain.proceed()
+                }
+                log(Log.INFO, TAG, "Successfully hooked LauncherAppsImpl ensureShortcutPermission")
+            } else {
+                log(Log.WARN, TAG, "ensureShortcutPermission(String) not found")
+            }
+
+            val localService = runCatching {
+                Class.forName("com.android.server.pm.ShortcutService\$LocalService", false, classLoader)
+            }.getOrNull()
+            val hostPermission = localService?.declaredMethods?.firstOrNull { m ->
+                // (userId, callingPackage, callingUid, callingPid)
+                m.name == "hasShortcutHostPermission" && m.parameterTypes.size == 4
+            }
+            if (hostPermission == null) {
+                log(Log.WARN, TAG, "hasShortcutHostPermission not found, Shortcuts page may stay empty")
+            } else {
+                hook(hostPermission).intercept { chain ->
+                    val callingUid = chain.args.getOrNull(2) as? Int
+                    if (callingUid != null && isModuleCaller(callingUid, getSystemContext())) {
+                        return@intercept true
+                    }
+                    chain.proceed()
+                }
+                log(Log.INFO, TAG, "Successfully hooked ShortcutService hasShortcutHostPermission")
+            }
+
+            // 兜底：部分版本会把校验下沉到 ShortcutService 自己，(pkg, callingUid, callingPid, userId)
+            val serviceClass = runCatching {
+                Class.forName("com.android.server.pm.ShortcutService", false, classLoader)
+            }.getOrNull()
+            val servicePermission = serviceClass?.declaredMethods?.firstOrNull { m ->
+                m.name == "hasShortcutHostPermission" && m.parameterTypes.size == 4 &&
+                    m.parameterTypes[1] == Int::class.javaPrimitiveType
+            }
+            if (servicePermission != null) {
+                hook(servicePermission).intercept { chain ->
+                    val callingUid = chain.args.getOrNull(1) as? Int
+                    if (callingUid != null && isModuleCaller(callingUid, getSystemContext())) {
+                        return@intercept true
+                    }
+                    chain.proceed()
+                }
+                log(Log.INFO, TAG, "Successfully hooked ShortcutService.hasShortcutHostPermission")
+            }
+
+            // HyperOS 桌面是 Flutter/Rust 实现，快捷方式经 JNI 直接调 ShortcutManager，
+            // 链路是 IShortcutService -> ShortcutService.getShortcuts，不经过 LauncherAppsImpl。
+            // 桌面长按菜单命中的是这里，所以必须在这里再挂一层同样的过滤。
+            val serviceGetShortcuts = serviceClass?.declaredMethods?.firstOrNull { m ->
+                m.name == "getShortcuts" && m.parameterTypes.size == 3 &&
+                    m.returnType.name == "android.content.pm.ParceledListSlice"
+            }
+            if (serviceGetShortcuts != null) {
+                hook(serviceGetShortcuts).intercept { chain ->
+                    val raw = chain.proceed()
+                    if (raw == null) return@intercept raw
+                    val callerUid = Binder.getCallingUid()
+                    if (isModuleCaller(callerUid, getSystemContext())) return@intercept raw
+                    val blacklist = cachedRules?.shortcutBlacklist ?: emptySet()
+                    if (blacklist.isEmpty()) return@intercept raw
+                    filterShortcuts(raw, getListMethod, sliceConstructor, blacklist, "ShortcutService")
+                }
+                log(Log.INFO, TAG, "Successfully hooked ShortcutService getShortcuts")
+            } else {
+                log(Log.WARN, TAG, "ShortcutService.getShortcuts not found")
+            }
+
+            hook(getShortcuts).intercept { chain ->
+                val raw = chain.proceed()
+                if (raw == null) return@intercept raw
+                // 本模块自己的枚举必须拿全量，「已隐藏」栏才有条目可以恢复。
+                if (isModuleCaller(Binder.getCallingUid(), getSystemContext())) return@intercept raw
+                val blacklist = cachedRules?.shortcutBlacklist ?: emptySet()
+                if (blacklist.isEmpty()) return@intercept raw
+                filterShortcuts(raw, getListMethod, sliceConstructor, blacklist, "LauncherApps")
+            }
+            log(Log.INFO, TAG, "Successfully hooked LauncherAppsService getShortcuts")
+            true
+        }.onFailure {
+            log(Log.WARN, TAG, "Failed to hook LauncherApps shortcuts: ${Log.getStackTraceString(it)}")
+        }.getOrDefault(false)
+    }
+
+
+    private fun filterShortcuts(
+        rawSlice: Any,
+        getListMethod: Method,
+        sliceConstructor: Constructor<*>,
+        blacklist: Set<String>,
+        sourceTag: String
+    ): Any {
+        return runCatching {
+            @Suppress("UNCHECKED_CAST")
+            val original = getListMethod.invoke(rawSlice) as? List<ShortcutInfo> ?: return rawSlice
+            if (original.isEmpty()) return rawSlice
+            val filtered = original.filterNot { info ->
+                val pkg = info.`package` ?: return@filterNot false
+                val key = "$pkg/shortcut.${info.id}"
+                blacklist.contains(key) || blacklist.contains(pkg)
+            }
+            // 快捷方式允许「全部隐藏」：应用只挂了一条快捷方式时，隐藏它就等于清空，
+            // 但这正是用户的意图，不能像选择器那样回退（否则单条快捷方式永远藏不掉）。
+            if (filtered.size == original.size) return rawSlice
+            if (DEBUG) log(Log.INFO, TAG, "Shortcuts filtered [$sourceTag]: before=${original.size}, after=${filtered.size}")
+            sliceConstructor.newInstance(filtered)
+        }.getOrDefault(rawSlice)
     }
 
     private fun hookSettingsProvider(context: Context): Boolean {

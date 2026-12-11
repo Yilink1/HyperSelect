@@ -62,6 +62,12 @@ abstract class ManageListActivity : AppCompatActivity() {
     /** 没有保存过自定义顺序时，是否按名称排序（文本选择沿用系统返回顺序）。 */
     protected open val sortByLabelWhenNoOrder: Boolean = true
 
+    /** 是否允许拖动调整顺序。子类的顺序若由系统决定、拖动无法落地时应关闭。 */
+    protected open val supportsDragOrder: Boolean = true
+
+    /** 顶部操作提示。关闭排序能力的页面只保留收纳说明。 */
+    protected open val topHintRes: Int = R.string.manage_top_hint
+
     /** 在后台线程调用。 */
     protected abstract fun queryTargets(pm: PackageManager): List<ResolveInfo>
     protected abstract fun blacklistOf(config: RuleConfig): Set<String>
@@ -123,6 +129,7 @@ abstract class ManageListActivity : AppCompatActivity() {
         ManageAdapter(
             enablePinnedSection = enablePinnedSection,
             isTileMode = isTileMode,
+            supportsDragOrder = supportsDragOrder,
             onRestore = { item -> restoreItem(item) },
             onPin = { item -> pinItem(item) },
             onUnpin = { item -> unpinItem(item) },
@@ -177,6 +184,7 @@ abstract class ManageListActivity : AppCompatActivity() {
         tvTabVisible = findViewById(R.id.tvTabVisible)
         tvTabHidden = findViewById(R.id.tvTabHidden)
         tvHint = findViewById(R.id.tvHint)
+        tvHint.setText(topHintRes)
         recyclerView = findViewById(R.id.recyclerView)
         progressBar = findViewById(R.id.progressBar)
         tvEmpty = findViewById(R.id.tvEmpty)
@@ -229,80 +237,88 @@ abstract class ManageListActivity : AppCompatActivity() {
     }
 
     // ───────── 数据加载 / 保存 ─────────
+    /**
+     * 条目来源。默认把 [queryTargets] 的结果按「应用 + 标签」归组；
+     * 子类可覆写以接入非 [ResolveInfo] 的数据源（例如快捷方式）。
+     */
+    protected open fun loadItems(pm: PackageManager, blacklist: Set<String>): List<TextActionItem> {
+        val infos = runCatching { queryTargets(pm) }.getOrDefault(emptyList())
+        class ScannedGroup(
+            val label: String,
+            val packageName: String,
+            val primaryComponent: String,
+            val icon: android.graphics.drawable.Drawable,
+            val appName: String,
+            val components: LinkedHashSet<String> = LinkedHashSet(),
+            var isTileAdded: Boolean = false
+        )
+
+        val rawMap = LinkedHashMap<String, ScannedGroup>()
+        for (info in infos) {
+            val cInfo = info.activityInfo ?: info.serviceInfo ?: continue
+            val pkg = cInfo.packageName
+            if (pkg == packageName) continue
+
+            val component = android.content.ComponentName(pkg, cInfo.name).flattenToShortString()
+            val label = info.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() }
+                ?: cInfo.loadLabel(pm)?.toString()
+                ?: cInfo.name
+            // 磁贴图标直接从目标应用资源加载，避免 HyperOS 主题给非启动器图标套白色方底。
+            val rawTileIcon = if (isTileMode) runCatching {
+                val iconRes = info.iconResource.takeIf { it != 0 } ?: cInfo.iconResource
+                if (iconRes == 0) null
+                else pm.getResourcesForApplication(cInfo.applicationInfo).getDrawable(iconRes, null)
+            }.getOrNull() else null
+            val rawIcon = rawTileIcon
+                ?: runCatching { info.loadIcon(pm) }.getOrNull()
+                ?: runCatching { cInfo.loadIcon(pm) }.getOrNull()
+                ?: runCatching { cInfo.applicationInfo?.loadIcon(pm) }.getOrNull()
+                ?: androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_tile_manage)!!
+            val icon = if (isTileMode) TileIconHelper.processTileIcon(this, rawIcon) else rawIcon
+            val appName = runCatching {
+                cInfo.applicationInfo?.loadLabel(pm)?.toString()
+            }.getOrNull()?.takeIf { it.isNotBlank() } ?: ""
+
+            val groupKey = "$pkg\u0000$label"
+            val group = rawMap.getOrPut(groupKey) {
+                ScannedGroup(label, pkg, component, icon, appName)
+            }
+            group.components.add(component)
+            if (isTileActive(pkg, cInfo.name, component)) {
+                group.isTileAdded = true
+            }
+        }
+
+        val all = ArrayList<TextActionItem>()
+        for ((_, group) in rawMap) {
+            val isHidden = group.components.any { blacklist.contains(it) } || blacklist.contains(group.packageName)
+            val enabled = !isHidden
+            all.add(
+                TextActionItem(
+                    label = group.label,
+                    packageName = group.packageName,
+                    componentName = group.primaryComponent,
+                    icon = group.icon,
+                    isEnabled = enabled,
+                    components = group.components,
+                    appName = group.appName,
+                    isTileAdded = group.isTileAdded
+                )
+            )
+        }
+        return all
+    }
+
     private fun load() {
         progressBar.visibility = View.VISIBLE
         tvEmpty.visibility = View.GONE
 
         executor.execute {
             val pm = packageManager
-            val infos = runCatching { queryTargets(pm) }.getOrDefault(emptyList())
             val config = RuleStore.load(this)
             val blacklist = blacklistOf(config)
             val order = orderOf(config)
-
-            class ScannedGroup(
-                val label: String,
-                val packageName: String,
-                val primaryComponent: String,
-                val icon: android.graphics.drawable.Drawable,
-                val appName: String,
-                val components: LinkedHashSet<String> = LinkedHashSet(),
-                var isTileAdded: Boolean = false
-            )
-
-            val rawMap = LinkedHashMap<String, ScannedGroup>()
-            for (info in infos) {
-                val cInfo = info.activityInfo ?: info.serviceInfo ?: continue
-                val pkg = cInfo.packageName
-                if (pkg == packageName) continue
-
-                val component = android.content.ComponentName(pkg, cInfo.name).flattenToShortString()
-                val label = info.loadLabel(pm)?.toString()?.takeIf { it.isNotBlank() }
-                    ?: cInfo.loadLabel(pm)?.toString()
-                    ?: cInfo.name
-                // 磁贴图标直接从目标应用资源加载，避免 HyperOS 主题给非启动器图标套白色方底。
-                val rawTileIcon = if (isTileMode) runCatching {
-                    val iconRes = info.iconResource.takeIf { it != 0 } ?: cInfo.iconResource
-                    if (iconRes == 0) null
-                    else pm.getResourcesForApplication(cInfo.applicationInfo).getDrawable(iconRes, null)
-                }.getOrNull() else null
-                val rawIcon = rawTileIcon
-                    ?: runCatching { info.loadIcon(pm) }.getOrNull()
-                    ?: runCatching { cInfo.loadIcon(pm) }.getOrNull()
-                    ?: runCatching { cInfo.applicationInfo?.loadIcon(pm) }.getOrNull()
-                    ?: androidx.core.content.ContextCompat.getDrawable(this, R.drawable.ic_tile_manage)!!
-                val icon = if (isTileMode) TileIconHelper.processTileIcon(this, rawIcon) else rawIcon
-                val appName = runCatching {
-                    cInfo.applicationInfo?.loadLabel(pm)?.toString()
-                }.getOrNull()?.takeIf { it.isNotBlank() } ?: ""
-
-                val groupKey = "$pkg\u0000$label"
-                val group = rawMap.getOrPut(groupKey) {
-                    ScannedGroup(label, pkg, component, icon, appName)
-                }
-                group.components.add(component)
-                if (isTileActive(pkg, cInfo.name, component)) {
-                    group.isTileAdded = true
-                }
-            }
-
-            val all = ArrayList<TextActionItem>()
-            for ((_, group) in rawMap) {
-                val isHidden = group.components.any { blacklist.contains(it) } || blacklist.contains(group.packageName)
-                val enabled = !isHidden
-                all.add(
-                    TextActionItem(
-                        label = group.label,
-                        packageName = group.packageName,
-                        componentName = group.primaryComponent,
-                        icon = group.icon,
-                        isEnabled = enabled,
-                        components = group.components,
-                        appName = group.appName,
-                        isTileAdded = group.isTileAdded
-                    )
-                )
-            }
+            val all = loadItems(pm, blacklist)
 
             val rawDefaultOrder = (if (sortByLabelWhenNoOrder) all.sortedBy { it.label } else all)
                 .mapIndexed { index, item -> item.componentName to index }
@@ -959,17 +975,18 @@ abstract class ManageListActivity : AppCompatActivity() {
                 )
             )
         } else {
-            listOf(
+            listOfNotNull(
                 HelpFeatureItem(
                     R.drawable.ic_help_gesture,
                     getString(R.string.help_swipe_hide_title),
                     getString(R.string.help_swipe_hide_desc_text)
                 ),
-                HelpFeatureItem(
+                // 关闭排序能力的页面（如快捷方式）不展示拖动说明，否则是误导。
+                if (supportsDragOrder) HelpFeatureItem(
                     R.drawable.ic_help_drag,
                     getString(R.string.help_drag_sort_title),
                     getString(R.string.help_drag_order_desc_menu)
-                ),
+                ) else null,
                 HelpFeatureItem(
                     R.drawable.ic_help_sync,
                     getString(R.string.help_immediate_title),
@@ -1047,7 +1064,10 @@ abstract class ManageListActivity : AppCompatActivity() {
                     else makeMovementFlags(0, ItemTouchHelper.LEFT)
                 } else {
                     if (pos !in visible.indices) makeMovementFlags(0, 0)
-                    else makeMovementFlags(ItemTouchHelper.UP or ItemTouchHelper.DOWN, ItemTouchHelper.LEFT)
+                    else makeMovementFlags(
+                        if (supportsDragOrder) ItemTouchHelper.UP or ItemTouchHelper.DOWN else 0,
+                        ItemTouchHelper.LEFT
+                    )
                 }
             }
 
