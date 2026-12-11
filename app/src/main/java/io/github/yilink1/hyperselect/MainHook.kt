@@ -374,6 +374,22 @@ class MainHook : XposedModule() {
                         return@intercept rawResult
                     }
 
+                    // 4. 第三方应用自建的「选择浏览器」列表（如酷安）：它们自己调 queryIntentActivities
+                    //    拼菜单，不经过解析器，所以只能在数据源头把它们不想看到的应用摘掉。
+                    //    解析器调用已在上面 return，这里天然不会影响「总是」的 sameSet 校验。
+                    if (intent != null && Intent.ACTION_VIEW == intent.action && HookPolicy.isWebLink(intent)) {
+                        val blacklist = cachedRules?.browserBlacklist ?: emptySet()
+                        if (blacklist.isNotEmpty() && !isModuleCaller(callingUid, getSystemContext())) {
+                            val rawResult = chain.proceed()
+                            if (rawResult != null) {
+                                return@intercept processWebLinkActivities(
+                                    rawResult, getListMethod, sliceConstructor, blacklist, callingUid
+                                )
+                            }
+                            return@intercept rawResult
+                        }
+                    }
+
                     chain.proceed()
                 }
                 true
@@ -478,6 +494,33 @@ class MainHook : XposedModule() {
 
             // Create fresh ParceledListSlice with filtered & sorted list
             sliceConstructor.newInstance(resultList)
+        }.getOrDefault(rawSlice)
+    }
+
+    private fun processWebLinkActivities(
+        rawSlice: Any,
+        getListMethod: Method,
+        sliceConstructor: Constructor<*>,
+        blacklist: Set<String>,
+        callingUid: Int
+    ): Any {
+        return runCatching {
+            @Suppress("UNCHECKED_CAST")
+            val originalList = getListMethod.invoke(rawSlice) as? List<ResolveInfo> ?: return rawSlice
+            if (originalList.isEmpty()) return rawSlice
+
+            val filtered = originalList.filterNot { resolveInfo ->
+                val activityInfo = resolveInfo.activityInfo ?: return@filterNot false
+                val pkg = activityInfo.packageName
+                val component = ComponentName(pkg, activityInfo.name).flattenToShortString()
+                blacklist.contains(component) || blacklist.contains(pkg)
+            }
+
+            // 候选被清空时不能返回空表：第三方应用拿到空列表往往直接报「没有可用浏览器」
+            if (filtered.isEmpty() || filtered.size == originalList.size) return rawSlice
+
+            Log.i(TAG, "Web-link query filtered: uid=$callingUid, before=${originalList.size}, after=${filtered.size}")
+            sliceConstructor.newInstance(filtered)
         }.getOrDefault(rawSlice)
     }
 
@@ -859,6 +902,11 @@ class MainHook : XposedModule() {
     @Volatile
     private var latestIntentResolverAction: String? = null
 
+    // 最近一次解析器弹窗的意图是否是网页链接（http/https）。onPostExecute 这类钩子拿不到 Intent，
+    // 只能靠这里缓存，否则无法把「网页链接」和「打开本地文件」区分开。
+    @Volatile
+    private var latestIntentResolverWebLink: Boolean = false
+
     // 点「总是」时，intentresolver 会把弹窗的候选存成 PreferredActivity 的 set，之后系统拿【未过滤】
     // 的候选做 sameSet 校验。sortTargetsList 把隐藏的应用从列表里删了，存下去的 set 就缺了它们，
     // 「总是」会被系统丢弃。这里记下 VIEW 弹窗里被我们删掉的组件，保存「总是」时补回 set。
@@ -920,8 +968,9 @@ class MainHook : XposedModule() {
                         val action = targetIntent?.action
                         if (!action.isNullOrBlank()) {
                             latestIntentResolverAction = action
+                            latestIntentResolverWebLink = HookPolicy.isWebLink(targetIntent)
                         }
-                        sortTargetsList(context, action, list, "processSortedList")
+                        sortTargetsList(context, action, list, "processSortedList", latestIntentResolverWebLink)
                     }.onFailure {
                         Log.e(TAG, "Failed in processSortedList sort hook: ${it.message}", it)
                     }
@@ -945,7 +994,7 @@ class MainHook : XposedModule() {
                         @Suppress("UNCHECKED_CAST")
                         val list = chain.args[0] as? MutableList<Any> ?: return@runCatching
                         val action = latestIntentResolverAction ?: Intent.ACTION_SEND
-                        sortTargetsList(null, action, list, "MiuiChooserGrid")
+                        sortTargetsList(null, action, list, "MiuiChooserGrid", latestIntentResolverWebLink)
                     }.onFailure {
                         Log.e(TAG, "Failed in MiuiChooserGrid onPostExecute hook: ${it.message}", it)
                     }
@@ -969,7 +1018,7 @@ class MainHook : XposedModule() {
                         @Suppress("UNCHECKED_CAST")
                         val list = chain.args[0] as? MutableList<Any> ?: return@runCatching
                         val action = latestIntentResolverAction ?: Intent.ACTION_SEND
-                        sortTargetsList(null, action, list, "ChooserListAdapter2")
+                        sortTargetsList(null, action, list, "ChooserListAdapter2", latestIntentResolverWebLink)
                     }.onFailure {
                         Log.e(TAG, "Failed in ChooserListAdapter\$2 onPostExecute hook: ${it.message}", it)
                     }
@@ -1012,8 +1061,9 @@ class MainHook : XposedModule() {
                         val action = targetIntent?.action
                         if (!action.isNullOrBlank()) {
                             latestIntentResolverAction = action
+                            latestIntentResolverWebLink = HookPolicy.isWebLink(targetIntent)
                         }
-                        sortTargetsList(context, action, targets, "ResolverListController.sort")
+                        sortTargetsList(context, action, targets, "ResolverListController.sort", latestIntentResolverWebLink)
                     }.onFailure {
                         Log.e(TAG, "Failed in ResolverListController.sort hook: ${it.message}", it)
                     }
@@ -1132,7 +1182,8 @@ class MainHook : XposedModule() {
         context: Context?,
         actionHint: String?,
         targets: MutableList<Any>,
-        sourceTag: String
+        sourceTag: String,
+        isWebLink: Boolean = false
     ) {
         if (targets.isEmpty()) return
         val config = readResolverRules(context) ?: return
@@ -1163,7 +1214,35 @@ class MainHook : XposedModule() {
         // 记录打开方式（VIEW）弹窗中被隐藏的组件，用于在点「总是」时补回 set（用后即清）
         if (actionHint == Intent.ACTION_VIEW) recordRemovedViewTargets(removedComponents)
 
+        // 「浏览器」页只作用于网页链接（http/https）的选择器，不影响打开本地文件。
+        // 被用户在该页收纳的应用，从这里从网页链接的候选里剔除。
+        if (actionHint == Intent.ACTION_VIEW && isWebLink && config.browserBlacklist.isNotEmpty()) {
+            val browserBlacklist = config.browserBlacklist
+            val beforeCount = targets.size
+            val removedByBrowserRules = ArrayList<ComponentName>()
+            val kept = targets.filterNot { item ->
+                val pair = extractTargetInfo(item) ?: return@filterNot false
+                val comp = pair.first
+                val pkg = pair.second
+                val hit = browserBlacklist.contains(comp) || browserBlacklist.contains(pkg)
+                if (hit) ComponentName.unflattenFromString(comp)?.let { removedByBrowserRules.add(it) }
+                hit
+            }
+            // 全被收纳时不能把菜单清空，宁可不过滤
+            if (kept.isNotEmpty() && kept.size != beforeCount) {
+                targets.clear()
+                targets.addAll(kept)
+                recordRemovedViewTargets(removedByBrowserRules)
+                val msg = "IntentResolver browser filtered [$sourceTag]: before=$beforeCount, " +
+                    "after=${targets.size}, removed=${removedByBrowserRules.map { it.flattenToShortString() }}"
+                Log.i(TAG, msg)
+                if (DEBUG) log(Log.INFO, TAG, msg)
+            }
+        }
+
         val customOrder = when {
+            // 网页链接优先用「浏览器」页保存的顺序，用户没排过就回落到「打开方式」的顺序
+            actionHint == Intent.ACTION_VIEW && isWebLink && config.browserCustomOrder.isNotEmpty() -> config.browserCustomOrder
             actionHint == Intent.ACTION_VIEW -> config.openWithCustomOrder
             else -> config.shareCustomOrder
         }

@@ -11,6 +11,12 @@ internal object HookPolicy {
             uri.host == "query" && uri.getQueryParameter("ref") == "miuiEditor"
     }
 
+    /** 网页链接：只有这类 ACTION_VIEW 才需要区分「浏览器」与「伪装成浏览器的应用」。 */
+    fun isWebLink(intent: Intent?): Boolean {
+        val scheme = intent?.data?.scheme ?: return false
+        return scheme.equals("http", ignoreCase = true) || scheme.equals("https", ignoreCase = true)
+    }
+
     fun copyPackageInfo(original: PackageInfo): PackageInfo? {
         val parcel = Parcel.obtain()
         return try {
