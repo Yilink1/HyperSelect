@@ -941,8 +941,11 @@ class MainHook : XposedModule() {
         // 1. Hook ResolverListAdapter.processSortedList(List list, boolean b)
         runCatching {
             val adapterClass = Class.forName("com.android.intentresolver.ResolverListAdapter", false, classLoader)
+            // HyperOS 4 上该方法是 processSortedList(List)，AOSP 旧版是 processSortedList(List, boolean)。
+            // 两种签名都挂，否则显示层拿不到动作与网页链接标记，浏览器页的规则会被整段跳过。
             val pslMethod = adapterClass.declaredMethods.firstOrNull {
-                it.name == "processSortedList" && it.parameterTypes.size == 2 && List::class.java.isAssignableFrom(it.parameterTypes[0])
+                it.name == "processSortedList" && it.parameterTypes.size in 1..2 &&
+                    List::class.java.isAssignableFrom(it.parameterTypes[0])
             }
             if (pslMethod != null) {
                 var mContextField: Field? = null
@@ -1188,8 +1191,23 @@ class MainHook : XposedModule() {
         if (targets.isEmpty()) return
         val config = readResolverRules(context) ?: return
 
+        // MIUI 网格的 onPostExecute 钩子拿不到 Intent，只能依赖 processSortedList / sort 写入的全局缓存。
+        // 缓存缺失或仍是上一次弹窗的值时，网页链接会被当成 SEND，浏览器页的收纳规则整段失效。
+        // 这里直接向条目自身的 TargetIntent 兜底取一次，不依赖任何跨钩子的状态。
+        var effectiveAction = actionHint
+        var effectiveIsWebLink = isWebLink
+        if (effectiveAction != Intent.ACTION_VIEW || !effectiveIsWebLink) {
+            for (item in targets) {
+                val intent = runCatching {
+                    item.javaClass.getMethod("getTargetIntent").invoke(item) as? Intent
+                }.getOrNull() ?: continue
+                if (!intent.action.isNullOrBlank()) effectiveAction = intent.action
+                if (HookPolicy.isWebLink(intent)) effectiveIsWebLink = true
+                if (effectiveAction == Intent.ACTION_VIEW && effectiveIsWebLink) break
+            }
+        }
         val blacklist = when {
-            actionHint == Intent.ACTION_VIEW -> config.openWithBlacklist
+            effectiveAction == Intent.ACTION_VIEW -> config.openWithBlacklist
             else -> config.shareBlacklist
         }
 
@@ -1212,11 +1230,11 @@ class MainHook : XposedModule() {
             }
         }
         // 记录打开方式（VIEW）弹窗中被隐藏的组件，用于在点「总是」时补回 set（用后即清）
-        if (actionHint == Intent.ACTION_VIEW) recordRemovedViewTargets(removedComponents)
+        if (effectiveAction == Intent.ACTION_VIEW) recordRemovedViewTargets(removedComponents)
 
         // 「浏览器」页只作用于网页链接（http/https）的选择器，不影响打开本地文件。
         // 被用户在该页收纳的应用，从这里从网页链接的候选里剔除。
-        if (actionHint == Intent.ACTION_VIEW && isWebLink && config.browserBlacklist.isNotEmpty()) {
+        if (effectiveAction == Intent.ACTION_VIEW && effectiveIsWebLink && config.browserBlacklist.isNotEmpty()) {
             val browserBlacklist = config.browserBlacklist
             val beforeCount = targets.size
             val removedByBrowserRules = ArrayList<ComponentName>()
@@ -1242,8 +1260,8 @@ class MainHook : XposedModule() {
 
         val customOrder = when {
             // 网页链接优先用「浏览器」页保存的顺序，用户没排过就回落到「打开方式」的顺序
-            actionHint == Intent.ACTION_VIEW && isWebLink && config.browserCustomOrder.isNotEmpty() -> config.browserCustomOrder
-            actionHint == Intent.ACTION_VIEW -> config.openWithCustomOrder
+            effectiveAction == Intent.ACTION_VIEW && effectiveIsWebLink && config.browserCustomOrder.isNotEmpty() -> config.browserCustomOrder
+            effectiveAction == Intent.ACTION_VIEW -> config.openWithCustomOrder
             else -> config.shareCustomOrder
         }
 
@@ -1264,8 +1282,8 @@ class MainHook : XposedModule() {
 
             targets.sortWith(compareBy { rankMap[it] ?: Int.MAX_VALUE })
             val top3 = targets.take(3).mapNotNull { extractTargetInfo(it)?.first }
-            Log.i(TAG, "IntentResolver sort applied [$sourceTag]: action=$actionHint, customOrderSize=${customOrder.size}, targetsCount=${targets.size}, top3=$top3")
-            if (DEBUG) log(Log.INFO, TAG, "IntentResolver sort applied [$sourceTag]: action=$actionHint, targetsCount=${targets.size}")
+            Log.i(TAG, "IntentResolver sort applied [$sourceTag]: action=$effectiveAction, web=$effectiveIsWebLink, customOrderSize=${customOrder.size}, targetsCount=${targets.size}, top3=$top3")
+            if (DEBUG) log(Log.INFO, TAG, "IntentResolver sort applied [$sourceTag]: action=$effectiveAction, targetsCount=${targets.size}")
         }
     }
 
