@@ -13,7 +13,9 @@ data class RuleConfig(
     val openWithBlacklist: Set<String> = emptySet(),
     val openWithCustomOrder: List<String> = emptyList(),
     val tileBlacklist: Set<String> = emptySet(),
-    val hideMiShare: Boolean = false
+    val hideMiShare: Boolean = false,
+    val browserBlacklist: Set<String> = emptySet(),
+    val browserCustomOrder: List<String> = emptyList()
 ) {
     fun toJson(): String {
         val root = JSONObject()
@@ -54,6 +56,15 @@ data class RuleConfig(
         tileBlacklist.forEach { tileArray.put(it) }
         root.put("tileBlacklist", tileArray)
 
+        // 5. 浏览器
+        val browserArray = JSONArray()
+        browserBlacklist.forEach { browserArray.put(it) }
+        root.put("browserBlacklist", browserArray)
+
+        val browserOrderArray = JSONArray()
+        browserCustomOrder.forEach { browserOrderArray.put(it) }
+        root.put("browserOrder", browserOrderArray)
+
         return root.toString()
     }
 
@@ -72,6 +83,8 @@ data class RuleConfig(
             val openWithOrder = root.optJSONArray("openWithOrder") ?: JSONArray()
             val tileBlacklist = root.optJSONArray("tileBlacklist") ?: JSONArray()
             val hideMiShare = root.optBoolean("hideMiShare", false)
+            val browserBlacklist = root.optJSONArray("browserBlacklist") ?: JSONArray()
+            val browserOrder = root.optJSONArray("browserOrder") ?: JSONArray()
 
             fun strings(array: JSONArray): List<String> = (0 until array.length()).mapNotNull {
                 val value = array.opt(it)
@@ -88,7 +101,9 @@ data class RuleConfig(
                 openWithBlacklist = strings(openWithBlacklist).toSet(),
                 openWithCustomOrder = strings(openWithOrder),
                 tileBlacklist = strings(tileBlacklist).toSet(),
-                hideMiShare = hideMiShare
+                hideMiShare = hideMiShare,
+                browserBlacklist = strings(browserBlacklist).toSet(),
+                browserCustomOrder = strings(browserOrder)
             )
         }.getOrNull()
 
@@ -103,6 +118,8 @@ data class RuleConfig(
                 val openWithBlacklistSet = HashSet<String>()
                 val openWithOrderList = ArrayList<String>()
                 val tileBlacklistSet = HashSet<String>()
+                val browserBlacklistSet = HashSet<String>()
+                val browserOrderList = ArrayList<String>()
 
                 root.optJSONArray("blacklist")?.let { arr ->
                     for (i in 0 until arr.length()) blacklistSet.add(arr.getString(i))
@@ -137,6 +154,14 @@ data class RuleConfig(
 
                 val hideMiShare = root.optBoolean("hideMiShare", false)
 
+                root.optJSONArray("browserBlacklist")?.let { arr ->
+                    for (i in 0 until arr.length()) browserBlacklistSet.add(arr.getString(i))
+                }
+
+                root.optJSONArray("browserOrder")?.let { arr ->
+                    for (i in 0 until arr.length()) browserOrderList.add(arr.getString(i))
+                }
+
                 RuleConfig(
                     blacklist = blacklistSet,
                     customOrder = orderList,
@@ -147,7 +172,9 @@ data class RuleConfig(
                     openWithBlacklist = openWithBlacklistSet,
                     openWithCustomOrder = openWithOrderList,
                     tileBlacklist = tileBlacklistSet,
-                    hideMiShare = hideMiShare
+                    hideMiShare = hideMiShare,
+                    browserBlacklist = browserBlacklistSet,
+                    browserCustomOrder = browserOrderList
                 )
             }.getOrDefault(RuleConfig())
         }

@@ -28,6 +28,8 @@
     <string name="desc_system_share">分享面板的应用列表</string>
     <string name="title_open_with">打开方式</string>
     <string name="desc_open_with">文件与链接的解析弹窗</string>
+    <string name="title_browser">浏览器</string>
+    <string name="desc_browser">打开网页链接时的应用列表</string>
     <string name="title_tile_manage">磁贴管理</string>
     <string name="desc_tile_manage">磁贴搜索与布局备份</string>
     <string name="format_tile_position">%1$s  · 已添加 · 第 %2$d 位</string>
@@ -91,6 +93,7 @@
     <string name="empty_no_apps_available_text">暂无支持文本操作的应用</string>
     <string name="empty_no_apps_available_share">暂无可用的分享应用</string>
     <string name="empty_no_apps_available_open_with">暂无可用的打开方式应用</string>
+    <string name="empty_no_apps_available_browser">暂无可处理网页链接的应用</string>
 
     <!-- Undo & Operations -->
     <string name="undo_pinned">已置顶「%s」</string>

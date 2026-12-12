@@ -28,6 +28,8 @@
     <string name="desc_system_share">Share sheet app list</string>
     <string name="title_open_with">Open With</string>
     <string name="desc_open_with">File and link resolver dialog</string>
+    <string name="title_browser">Browsers</string>
+    <string name="desc_browser">Apps shown for web links</string>
     <string name="title_tile_manage">Tile Management</string>
     <string name="desc_tile_manage">Search tiles &amp; backup layout</string>
     <string name="format_tile_position">%1$s  · Added · #%2$d</string>
@@ -91,6 +93,7 @@
     <string name="empty_no_apps_available_text">No apps support text actions</string>
     <string name="empty_no_apps_available_share">No apps available for sharing</string>
     <string name="empty_no_apps_available_open_with">No apps available for Open With</string>
+    <string name="empty_no_apps_available_browser">No apps handle web links</string>
 
     <!-- Undo & Operations -->
     <string name="undo_pinned">Pinned \"%s\"</string>

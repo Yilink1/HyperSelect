@@ -2,7 +2,7 @@
 
 English | [简体中文](README.md)
 
-A Xiaomi HyperOS module to customize Text Selection, System Share, Open With dialogs, and Control Center tiles.
+A Xiaomi HyperOS module to customize Text Selection, System Share, Open With, Browsers, and Control Center tiles.
 
 ---
 
@@ -12,6 +12,7 @@ A Xiaomi HyperOS module to customize Text Selection, System Share, Open With dia
 - **Text Selection Menu**: Customize order and hide unwanted options.
 - **System Share**: Pin and reorder frequently used apps, and hide unwanted targets or "Mi Share".
 - **Open With**: Pin and reorder preferred apps, stashing rarely used options.
+- **Browsers**: Keep only the apps you want for web links, and stash apps that pretend to be browsers.
 - **Tile Management**: Search app tiles, add them to Control Center, and back up or restore tile layouts.
 
 ---
